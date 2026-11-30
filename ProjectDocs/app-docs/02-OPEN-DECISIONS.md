@@ -14,7 +14,7 @@ Format: **what was decided** · why · where it lives · what changes if you dec
 clear message.** `src/platform/privileges.ts`
 
 **SETTLED FOR GO-LIVE (30 Nov 2026), option (a) accepted.** Decided in the open-decisions review
-(HP-1 of `18-HIGH-PRIORITY-DECISIONS-REPORT-2026-11-30.md`); product-owner confirmation to be noted here when given.
+(HP-1 of `delivery-docs/decisions/18-HIGH-PRIORITY-DECISIONS-REPORT-2026-11-30.md`); product-owner confirmation to be noted here when given.
 - **Kept:** commands stay enabled and Dataverse refuses (the 403 becomes the existing "You do not have permission to …" message). D5 and D12 follow this decision; D5 is therefore also accepted for go-live (the Delete command still receives `canWrite`).
 - **Changed (DIVERGENCE):** the header's Permissions row no longer reads "Can edit Project" for every selected project. `serverEnforcedProvider` now says `answersPerRecord: false`, and `headerRules.projectPermissionLabel` returns `undefined`, so `App.tsx` omits the row on every screen. A provider that answers (option b or c) gets the canvas texts back with no other change (UT-HEADER-016, UT-HEADER-018).
 - **Not decided, scheduled after go-live:** options (b) role matrix and (c) Custom API, decided **together with D6** (the same Custom API would also make the Contract save atomic). Until then D6 stays an accepted risk: a Contract save is three requests and can half-apply; messages and retry reduce, not remove, it.
@@ -9158,6 +9158,15 @@ The "Before pushing to DEV" checklist ran as in §7: `npm ci` exit 0; `check:pow
 
 **WAIVED: step 5, the local smoke test with `pac code run`**, for the reason in §7 (it needs a signed-in browser). The owner's checks on DEV are those of §9 and §10, plus the CAPEX and DEVEX regression fixes and the first-visit load of each screen (the bundle and prefetch changes of `f9e6467`).
 - **Rollback, if a check fails:** push `b5d03f0` the same way.
+
+### 12. DEV push of `9daa343` (D1 / HP-1), local smoke test waived (30 Nov 2026)
+
+`9daa343` (`957a247` plus the D1 / HP-1 change: the header Permissions row is omitted while the server decides, and the open-decisions close-out documents 17 and 18) is on `master` and `RounakDev1` in GitHub and on Azure `develop` (`dd181c4`). It was pushed to VSBCloud_Dev from a scratch worktree at that commit; `lastpublishtime` of the app (`807a2fba-665c-40f3-b158-ffe822aa7da4`) reads 30.11.2026 13:10.
+
+The "Before pushing to DEV" checklist ran as in §7: `npm ci` exit 0; `check:power` 96 registered, 0 problems; `npm run verify` exit 0 in one pass, 501 files (1 skipped) and 8,400 tests passed (21 skipped, 3 todo), build green (the same result in the main tree before the commit); `knip@5` 41 unused files and the same 2 old unlisted dependencies; the duplicate check found only the three waived `*MultipleModel.ts` stubs and the three canvas-drift test fixtures; `pac org who` and `power.config.json` name VSBCloud_Dev (`be41add6-6f60-ebb0-9c73-2480d6bc615d`); `app push --non-interactive` exit 0, `power.config.json` changed in line endings only. The E2E parity suite was not run (not requested).
+
+**WAIVED: step 5, the local smoke test with `pac code run`**, for the reason in §7 (it needs a signed-in browser). The owner's check on DEV: on a PM screen, the user menu (top right) shows no "Permissions" row; the other menu rows are unchanged; the Cost screens are as before.
+- **Rollback, if a check fails:** push `957a247` the same way.
 
 ## D165 — Dataverse and network performance programme: one retry layer, integrity guards and request savings, all behind switches (25 Nov 2026; number PROVISIONAL, may be renumbered at merge)
 

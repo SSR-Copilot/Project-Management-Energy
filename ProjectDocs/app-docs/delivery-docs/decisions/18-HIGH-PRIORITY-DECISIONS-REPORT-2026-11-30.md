@@ -128,7 +128,7 @@ Three programmes changed behaviour behind one-line switches: business logic (D16
 | Option | Impact |
 |---|---|
 | **A. Approve the ON group as a bundle after the DEV walk; ship the OFF group OFF** | Go-live carries the reliability gains; the unproven switches cost nothing while OFF |
-| **B. Approve item by item** | Most control; slow, and the log has ~40 switches *(assessment)* |
+| **B. Approve item by item** | Most control; slow, and the code has 138 switches (106 ON, 32 OFF; `ProjectDocs/app-docs/delivery-docs/07-FEATURE-SWITCH-REGISTRY.md`) |
 | **C. Switch the whole programme OFF for go-live** | Safest against unknown regressions; loses the 429 backoff, the delete guards and the request savings; without the new retry layer a 503 is never retried and a 429 waits only 1 s then 2 s (D165 OR-01: the old `Retry-After` branches were dead code) |
 
 ### Recommendation
