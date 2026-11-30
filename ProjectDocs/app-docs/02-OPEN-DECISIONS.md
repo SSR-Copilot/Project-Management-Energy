@@ -13,6 +13,13 @@ Format: **what was decided** · why · where it lives · what changes if you dec
 **Decided (provisionally): commands are enabled, the server refuses, and a 403 becomes a
 clear message.** `src/platform/privileges.ts`
 
+**SETTLED FOR GO-LIVE (30 Nov 2026), option (a) accepted.** Decided in the open-decisions review
+(HP-1 of `18-HIGH-PRIORITY-DECISIONS-REPORT-2026-11-30.md`); product-owner confirmation to be noted here when given.
+- **Kept:** commands stay enabled and Dataverse refuses (the 403 becomes the existing "You do not have permission to …" message). D5 and D12 follow this decision; D5 is therefore also accepted for go-live (the Delete command still receives `canWrite`).
+- **Changed (DIVERGENCE):** the header's Permissions row no longer reads "Can edit Project" for every selected project. `serverEnforcedProvider` now says `answersPerRecord: false`, and `headerRules.projectPermissionLabel` returns `undefined`, so `App.tsx` omits the row on every screen. A provider that answers (option b or c) gets the canvas texts back with no other change (UT-HEADER-016, UT-HEADER-018).
+- **Not decided, scheduled after go-live:** options (b) role matrix and (c) Custom API, decided **together with D6** (the same Custom API would also make the Contract save atomic). Until then D6 stays an accepted risk: a Contract save is three requests and can half-apply; messages and retry reduce, not remove, it.
+- **Rollback:** restore `answersPerRecord` removal in `privileges.ts` (the row then reads "Can edit Project" again).
+
 The canvas app greyed out commands from the platform's own answer:
 
 ```
@@ -8905,6 +8912,14 @@ Noted, not changed: the Check List Settings clusters' failure now reads "list pr
 
 Correction recorded by the review: the first version of the tier rule split only on entity set, so a tier could hold allocation creates, updates and deletes together, and the selected-period update beside the follower updates; a failed create could leave a delete landed (an allocation lost without replacement) and a refused period update could leave the followers' start dates rewritten. Fixed before this record was closed; the wave counts in §6 are the corrected ones. Also fixed after the Cost review: the DevCo-contracts read in Contracts now sets `staleTime: 0` explicitly (the client default is 30 s), two comments corrected (the payer-defaults read for a category with no accounts sends one request the old code did not; stale `costBook.ts` header), and `capex-costs/comments.ts` restored to LF line endings (an agent's edit had rewritten the whole file as CRLF and hidden a 30-line change). Noted, not changed: payment-target and DevCo-link cache keys are the exact sorted id list (about 18 KB at 500+ contracts; collision-free), the "before" wave figures in the B2 tests are recorded constants (the old code is not kept as an oracle there, unlike OPT-10 and OPT-11), the currency table is shared for 5 minutes including the ACTIVE-only save-time lookup.
 
+### 13. DEV push of `ed4354e`, local smoke test waived (24 Nov 2026)
+
+`ed4354e` (the optimization work `887fc4a` plus the merge of upstream `RounakDev1`) is on `master` and `RounakDev1` in GitHub. It was then pushed to VSBCloud_Dev at the user's explicit request ("Proceed", then "Push now, smoke-test on DEV").
+
+The "Before pushing to DEV" checklist ran as follows: `npm ci` (exit 0), `check:power` (96 registered, 0 problems), `npm run verify` (exit 0: 406 test files, 7,405 tests passed, build green), `knip@5` (40 unused files, none from this change; the baseline of 36 in D83 is older than the OPEX harness manifests and the Azure Maps script, which account for the difference) and the duplicate check (only the three waived `*MultipleModel.ts` stubs and the canvas-drift test fixtures), `pac auth list` / `pac org who` (VSBCloud_Dev, environment `be41add6-6f60-ebb0-9c73-2480d6bc615d`).
+
+**WAIVED: step 5, the local smoke test with `pac code run`.** Reason: it needs a signed-in browser session, which the agent cannot provide, and the user chose to smoke-test on the deployed DEV app instead (the repeat in step 7). The same checklists apply there: §4 and §6–§11 above, plus the Bayern municipality count (§8). Rollback if a check fails: set the switch named in the failing section (`LEASE_WRITE_PARALLEL`, `OPEX_IMPORT_PARALLEL`, `PM_ROW_ONLY_PROJECT_LOAD`, `GENERATORS_PERF.deleteReadWaves`, `GENERATORS_PERF.countryFromSharedList`, `PERSON_CACHE_MS`, `GATES_REUSE_PEOPLE`, `CAPEX_CHART_MEMO_MS`, `CURRENCIES_MEMO_MS`, `SCOPE_ID_MEMO`, `JOB_TYPE_MEMO_MS`), or revert `887fc4a`.
+
 ## D161 — Application Insights: Dataverse requests sent as dependencies, app-load time as a custom metric (24 Nov 2026; number PROVISIONAL, may be renumbered at merge)
 
 **Status:** code in the working tree, not on DEV. Unit tests pass; not yet checked against a real resource.
@@ -9013,6 +9028,25 @@ Each finding is an isolated change (`08` lists the files). The configuration ite
    - cold-cache network on `/projects`;
    - the CA-31 check: edit the sheet, leave the tab for more than 5 min, return.
 3. Commit approval.
+### 7. DEV push of `df4ad56`, local smoke test waived (25 Nov 2026)
+
+`df4ad56` (D162 plus the merge of `origin/master`: the D161 Application Insights change and two bug-fix commits) is on `RounakDev1` and `master` in GitHub. It was then pushed to VSBCloud_Dev at the owner's explicit request ("build the code app from this RounakDev1 branch and deploy to the DEV Environment").
+
+The "Before pushing to DEV" checklist ran as follows:
+- `npm ci`: exit 0, with no dev server or `pa app run` running.
+- `check:power`: 96 registered, 0 problems.
+- `npm run verify`: exit 0, 428 files and 7,484 tests passed, build green (15:31).
+- `knip@5`: 40 unused files, equal to the D160 §13 baseline. The duplicate check found only the three waived `*MultipleModel.ts` stubs.
+- `pac auth list` / `pac org who`: VSBCloud_Dev, environment `be41add6-6f60-ebb0-9c73-2480d6bc615d`, profile ServiceAccount_DEV.
+
+**WAIVED: step 5, the local smoke test with `pac code run`.**
+- **Reason:** it needs a signed-in browser session, which the agent cannot provide. As for D160 §13, the smoke test moves to the deployed app (step 7).
+- **What the owner checks on DEV:**
+  - the `07` §4 routine in `frontend-optimization/`;
+  - the CA-31 check: edit the Add Cost sheet, leave the tab for more than 5 min, return, then Save;
+  - no console errors on the five Cost screens, Project Overview, the ten PM screens and the six Application Settings screens.
+- **Rollback, if a check fails:** see §5 (one-line reverts per finding), or revert the `3b65425` merge.
+
 ## D163 — Generators: the turbine grid shows all its rows without a scrollbar, as the canvas (24 Nov 2026; renumbered from D162 at the merge of 25 Nov 2026, D162 being the frontend performance programme; D161 is the Application Insights dependencies record on `master`)
 
 **Status:** code in the working tree of branch `few-fix`, not on DEV.
@@ -9026,7 +9060,7 @@ Each finding is an isolated change (`08` lists the files). The configuration ite
 
 ## D164 — No console output in the Production environment (25 Nov 2026; renumbered from D163 at the merge of 25 Nov 2026, D163 is the Generators grid above; number PROVISIONAL)
 
-**Status:** implemented on `RounakDev1`, uncommitted. NOT product-approved, not run on DEV. Supersedes the "no switch" line of D72 (29 Oct 2026) for Production only.
+**Status:** committed in `d6cf9b2`, on `RounakDev1` and `master` in GitHub (`30afece`), on Azure `develop` (`df9ba5b`), and pushed to DEV on 25 Nov 2026 at 18:26 (§7; the later push of `e4bab5d` at 21:03 is §8). NOT product-approved; the browser checks of §5 are not done. Supersedes the "no switch" line of D72 (29 Oct 2026) for Production only.
 **Request (25 Nov 2026):** the `[VSB]` console logs must keep working in every environment except Production, where `vsb_EnvironmentName` = `Prod`: there nothing may be generated, on any screen, for any operation.
 
 ### 1. What changed
@@ -9070,6 +9104,60 @@ Each finding is an isolated change (`08` lists the files). The configuration ite
 ### 6. Rollback
 
 Revert the `consoleOutput` calls in `requestLog.ts` and `saveLog.ts` to `console[level]` / `console`, and set `loggingLevelConsole: 2` again. The gate file can stay.
+
+### 7. DEV push of `30afece`, local smoke test waived (25 Nov 2026)
+
+`30afece` (D164 `d6cf9b2` plus the merge of `origin/master`: Sourabh Kumar's D163 Generators grid, the Add Cost from Table dialog text, Revenues rules and notification fixes) is on `RounakDev1` and `master` in GitHub. It was pushed to VSBCloud_Dev from a scratch worktree at that commit; `lastpublishtime` of the app (`807a2fba-665c-40f3-b158-ffe822aa7da4`) reads 25.11.2026 18:26.
+
+The "Before pushing to DEV" checklist ran as follows:
+- `npm ci`: exit 0 (346 packages), no dev server or `pa app run` in that folder.
+- `check:power`: 96 registered, 0 problems.
+- `npm run verify`: exit 0, 431 files and 7,512 tests passed, build green.
+- `knip@5`: 40 unused files, equal to the baseline; the 2 unlisted dependencies (`vitest-environment-jsdom`, `use-context-selector`) are unchanged, and no `package.json` or lockfile line changed since `df4ad56`. The duplicate check found only the three waived `*MultipleModel.ts` stubs and the three identical canvas-drift test fixtures.
+- `pac auth list` / `pac org who`: VSBCloud_Dev, environment `be41add6-6f60-ebb0-9c73-2480d6bc615d`, profile ServiceAccount_DEV; `power.config.json` names the same environment.
+- Push: `npx -y @microsoft/power-apps-cli@1.3.0 app push --non-interactive`, exit 0. The CLI changed `power.config.json` in line endings only.
+
+**WAIVED: step 5, the local smoke test with `pac code run`.**
+- **Reason:** it needs a signed-in browser session, which the agent cannot provide. As for D160 §13 and D162 §7, the smoke test moves to the deployed app.
+- **What the owner checks on DEV:** the §5 checks above (nothing is printed with `vsb_EnvironmentName` = `Prod`; the `[VSB]` lines still appear on DEV), and the usual walk: no console errors on the five Cost screens, Project Overview, the ten PM screens and the six Application Settings screens.
+- **Rollback, if a check fails:** §6, or push the previous commit (`df4ad56`) the same way.
+
+### 8. DEV push of `e4bab5d`, local smoke test waived (25 Nov 2026)
+
+`e4bab5d` (Sourabh Kumar's "Round off bug fix": `domain/powerFxNumeric.ts`, its test and a Production rules test, on top of `30afece`) is on `master` and `RounakDev1` in GitHub and on Azure `develop` (`a3712df`). It was pushed to VSBCloud_Dev from a scratch worktree at that commit; `lastpublishtime` of the app (`807a2fba-665c-40f3-b158-ffe822aa7da4`) reads 25.11.2026 21:03.
+
+The "Before pushing to DEV" checklist ran as in §7: `npm ci` exit 0 (346 packages); `check:power` 96 registered, 0 problems; `npm run verify` exit 0 with 431 files and 7,514 tests passed and the build green; `knip@5` 40 unused files (the baseline) and the same 2 old unlisted dependencies; the duplicate check found only the three waived `*MultipleModel.ts` stubs and the three canvas-drift test fixtures; `pac auth list` / `pac org who` and `power.config.json` all name VSBCloud_Dev (`be41add6-6f60-ebb0-9c73-2480d6bc615d`); `app push --non-interactive` exit 0, `power.config.json` changed in line endings only.
+
+**WAIVED: step 5, the local smoke test with `pac code run`**, for the reason in §7 (it needs a signed-in browser). The owner's checks on DEV are those of §7, plus the round-off fix: a value that rounded wrongly before (see the `13` entry of `e4bab5d`) now rounds as the canvas does.
+- **Rollback, if a check fails:** push `30afece` the same way.
+
+### 9. DEV push of `dde9e92` (D165 merged), local smoke test waived (26 Nov 2026)
+
+`dde9e92` (`e4bab5d` plus the D165 Dataverse and network performance programme, merged as `dde9e92`) is on `master` and `RounakDev1` in GitHub and on Azure `develop` (`01c4e5b`). It was pushed to VSBCloud_Dev from a scratch worktree at that commit; `lastpublishtime` of the app (`807a2fba-665c-40f3-b158-ffe822aa7da4`) reads 26.11.2026 11:45. This is the first time D165 runs on DEV.
+
+The "Before pushing to DEV" checklist ran as in §7: `npm ci` exit 0 (346 packages); `check:power` 96 registered, 0 problems; `npm run verify` exit 0 with 491 files (1 skipped) and 8,275 tests passed (15 skipped, 3 todo) and the build green; `knip@5` 41 unused files (baseline 40; the new one is `scripts/request-census.d.mts`, the type stub of the D165 census script, like the other `.d.mts` entries) and the same 2 old unlisted dependencies; the duplicate check found only the three waived `*MultipleModel.ts` stubs and the three canvas-drift test fixtures; `pac auth list` / `pac org who` and `power.config.json` all name VSBCloud_Dev (`be41add6-6f60-ebb0-9c73-2480d6bc615d`); `app push --non-interactive` exit 0, `power.config.json` changed in line endings only.
+
+**WAIVED: step 5, the local smoke test with `pac code run`**, for the reason in §7 (it needs a signed-in browser).
+- **What the owner checks on DEV:** the walk of §7, plus the D165 switches that ship ON (the table in D165 §2, which lists them): retries on every write path, the Land Lease and OPEX save guards, the CAPEX clean-up, Add Cost from Table and CAPEX saves, Finance bulk saves, Check List and Planning, and the Application Settings deletes. The request counts and latencies in D165 are still estimates; a `[VSB]` capture on DEV is needed for the first real baseline (`scripts/request-census.mjs`).
+- **Rollback, if a check fails:** turn the failing switch off, or push `e4bab5d` the same way.
+
+### 10. DEV push of `b5d03f0` (board bug fixes 15408-15413), local smoke test waived (27 Nov 2026)
+
+`b5d03f0` (`dde9e92` plus three Contracts fixes, `f8e0701`, `6e7e7e0`, `871bd28` "15408 bug fixed", and `b5d03f0` "board bug fixes no 15410-15413": Add Cost from Table `Screen.tsx`, `rules.ts`, the spreadsheet and `rowWindow.ts`) is on `master` and `RounakDev1` in GitHub. It is not on Azure `develop`, which is at `01c4e5b` (`dde9e92`). It was pushed to VSBCloud_Dev from a scratch worktree at that commit; `lastpublishtime` of the app (`807a2fba-665c-40f3-b158-ffe822aa7da4`) reads 27.11.2026 15:18.
+
+The "Before pushing to DEV" checklist ran as in §7: `npm ci` exit 0; `check:power` 96 registered, 0 problems; `npm run verify` exit 0 with 491 files (1 skipped) and 8,285 tests passed (15 skipped, 3 todo) and the build green; `knip@5` 41 unused files (as in §9) and the same 2 old unlisted dependencies; the duplicate check found only the three waived `*MultipleModel.ts` stubs and the three canvas-drift test fixtures; `pac org who` and `power.config.json` name VSBCloud_Dev (`be41add6-6f60-ebb0-9c73-2480d6bc615d`); `app push --non-interactive` exit 0, `power.config.json` changed in line endings only.
+
+**WAIVED: step 5, the local smoke test with `pac code run`**, for the reason in §7 (it needs a signed-in browser). The owner's checks on DEV are those of §9, plus the Contracts and Add Cost from Table fixes of the board items 15408-15413.
+- **Rollback, if a check fails:** push `dde9e92` the same way.
+
+### 11. DEV push of `957a247` (QA regression pack fixes, bottleneck batch), local smoke test waived (30 Nov 2026)
+
+`957a247` (`b5d03f0` plus `f9e6467` "shrink first-visit bundles, prefetch screen reads, bound id-chunk reads", `9cdfb4b` docs, `956d4e3` "Failed Test Case Fixes" and the merge of `board-bug-fixes`: QA regression pack fixes DEVEX/CAPEX 028-030, 033, 042, 044) is on `master` and `RounakDev1` in GitHub, and on Azure `develop` (`4bf5fba`). It was pushed to VSBCloud_Dev from a scratch worktree at that commit; `lastpublishtime` of the app (`807a2fba-665c-40f3-b158-ffe822aa7da4`) reads 30.11.2026 12:05.
+
+The "Before pushing to DEV" checklist ran as in §7: `npm ci` exit 0; `check:power` 96 registered, 0 problems; `npm run verify` ran 502 files: 500 passed, 1 skipped and 1 failed, 8,398 tests passed (21 skipped, 3 todo); the one failure was UT-GRIDOP-FE-001 (`features/pm/grid-operator/Screen.flash.test.tsx`, a success bar that goes after one second), a jsdom timing flake under the full parallel run (the class described in `TESTING-AND-HARNESS.md`). The file passed on its own (2 of 2), and `npm run build` was then run separately because the aborted `verify` skipped it: exit 0. **A full `verify` was therefore not green in one run for this commit.** `knip@5` 41 unused files (as in §9) and the same 2 old unlisted dependencies; the duplicate check found only the three waived `*MultipleModel.ts` stubs and the three canvas-drift test fixtures; `pac org who` and `power.config.json` name VSBCloud_Dev (`be41add6-6f60-ebb0-9c73-2480d6bc615d`); `app push --non-interactive` exit 0, `power.config.json` changed in line endings only.
+
+**WAIVED: step 5, the local smoke test with `pac code run`**, for the reason in §7 (it needs a signed-in browser). The owner's checks on DEV are those of §9 and §10, plus the CAPEX and DEVEX regression fixes and the first-visit load of each screen (the bundle and prefetch changes of `f9e6467`).
+- **Rollback, if a check fails:** push `b5d03f0` the same way.
 
 ## D165 — Dataverse and network performance programme: one retry layer, integrity guards and request savings, all behind switches (25 Nov 2026; number PROVISIONAL, may be renumbered at merge)
 

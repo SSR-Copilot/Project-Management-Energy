@@ -37,6 +37,7 @@ Live performance is unmeasured (R-11), and the two latest DEV pushes had no smok
 | Write errors ignored; app errors captured and never shown (B-4); "Report a problem" does nothing (B-1) | Every read and write goes through `unwrap` (rule 3); `platform/userMessage.ts` maps SDK errors to wording; B-1 is recorded, not copied (D9) |
 | Generated `delete()` discards the SDK result, so a 403 looks like success | `deleteRecord` in `data/client.ts` checks it (rule 14) |
 | A failed read looks like an empty list | Load-error state "Cost data is unavailable" on every data screen (rule 19), shared `QueryStates` / `useQueryHealth` |
+| The header's Permissions row states the platform's answer ("Can edit Project" / "Can view Project") | **Proposed (not approved by the product owner), 30 Nov 2026, D1 / HP-1.** The SDK cannot report the caller's rights and the server decides every write, so the row would read "Can edit Project" for every project, including for a user Dataverse refuses. It is omitted instead (`answersPerRecord: false`, `headerRules.projectPermissionLabel`, UT-HEADER-016/018). A DIVERGENCE: the canvas shows the row. It returns unchanged with a provider that answers (D1 option b or c) |
 
 ### 1.3 Data safety
 | Canvas challenge | Code app |

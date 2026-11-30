@@ -16,7 +16,7 @@ import {
   pmHeaderTitle, projectPermissionLabel, projectStatusColour, projectStatusIcon, projectStatusLabel,
   projectStatusVisible, PROJECT_PERMISSION_LABEL,
 } from "./headerRules";
-import { ALLOW_ALL, DENY_ALL, type PrivilegeProvider } from "@/platform/privileges";
+import { ALLOW_ALL, DENY_ALL, serverEnforcedProvider, type PrivilegeProvider } from "@/platform/privileges";
 import { palette } from "@/theme/tokens";
 
 const renderHeader = (onAppSettings?: () => void) =>
@@ -120,17 +120,27 @@ describe("AppHeader user menu", () => {
     }
   });
 
-  it("UT-HEADER-016 projectPermissionLabel is the canvas If(CanEditSelectedProject, …) through the D1 privilege seam", () => {
+  it("UT-HEADER-016 projectPermissionLabel is the canvas If(CanEditSelectedProject, …) through the D1 privilege seam, for a provider that answers", () => {
+    const answers: PrivilegeProvider = { forTable: () => ALLOW_ALL, forRecord: () => ALLOW_ALL, answersPerRecord: true };
     // No project selected: the flag starts `false` in App.OnStart.
-    expect(projectPermissionLabel(undefined)).toBe("Can view Project");
-    // The shipped provider (D1 option a) allows everything, so a selected project reads editable.
-    expect(projectPermissionLabel("p-1")).toBe("Can edit Project");
+    expect(projectPermissionLabel(undefined, answers)).toBe("Can view Project");
+    // A provider that allows everything and says it answers: a selected project reads editable.
+    expect(projectPermissionLabel("p-1", answers)).toBe("Can edit Project");
     // A provider denying RecordInfo(EditPermission) flips the text …
     const noEdit: PrivilegeProvider = { forTable: () => ALLOW_ALL, forRecord: () => DENY_ALL };
     expect(projectPermissionLabel("p-1", noEdit)).toBe("Can view Project");
     // … as does one denying DataSourceInfo(CreatePermission).
     const noCreate: PrivilegeProvider = { forTable: () => DENY_ALL, forRecord: () => ALLOW_ALL };
     expect(projectPermissionLabel("p-1", noCreate)).toBe("Can view Project");
+  });
+
+  it("UT-HEADER-018 DIVERGENCE (D1, HP-1): while the server decides the Permissions row makes no claim, so it is omitted", () => {
+    // The shipped provider cannot know the caller's rights: no "Can edit Project" for every project.
+    expect(serverEnforcedProvider.answersPerRecord).toBe(false);
+    expect(projectPermissionLabel("p-1")).toBeUndefined();
+    expect(projectPermissionLabel(undefined)).toBeUndefined();
+    // The canvas text returns, unchanged, the day a provider answers per record (D1 option b or c).
+    expect(projectPermissionLabel("p-1", { ...serverEnforcedProvider, answersPerRecord: true })).toBe("Can edit Project");
   });
 });
 

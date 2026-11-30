@@ -48,6 +48,8 @@ export default function App() {
   useRailIntentPrefetch(projectId, pathname);
 
   const onCostScreen = pathname.startsWith("/costs/");
+  /** The PM header's Permissions row; `undefined` (row omitted) while the server decides (D1, HP-1). */
+  const permissionLabel = projectPermissionLabel(projectId);
   /*
    * `cmp_Header.OnLogoClick` on the Cost screens = `Launch(gblPMAppURL)` (`Capex Costs Screen.pa.yaml:2333-2335`): the logo
    * opens the Project Management app in a new tab, with no project. This app IS that app, so it is the project list
@@ -144,9 +146,11 @@ export default function App() {
       /*
        * The PM `cmp_Header`'s Permissions row ("Can edit Project" / "Can view Project"), on every
        * screen that header serves — the project list, the PM screens and Application Settings. The
-       * Cost app's `cmp_Header` has no such row. D1: the answer comes from the privilege seam.
+       * Cost app's `cmp_Header` has no such row. D1: the answer comes from the privilege seam, and
+       * while the server decides (`serverEnforcedProvider`) there is no answer, so the row is
+       * omitted (DIVERGENCE, `headerRules.projectPermissionLabel`).
        */
-      {...(onCostScreen ? {} : { userPermission: projectPermissionLabel(projectId) })}
+      {...(onCostScreen || permissionLabel === undefined ? {} : { userPermission: permissionLabel })}
       {...(envVars.vsb_AppVersion ? { appVersion: envVars.vsb_AppVersion } : {})}
       {...(envVars.vsb_EnvironmentName ? { environmentName: envVars.vsb_EnvironmentName } : {})}
       {...(envVars.vsb_VSBCloudInfoCenterUrl

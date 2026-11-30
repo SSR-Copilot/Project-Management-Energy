@@ -162,14 +162,19 @@ export const PROJECT_PERMISSION_LABEL = {
  * Project" on the Project Main Screen and wherever no project is selected.
  *
  * The same formula through the D1 seam (`domain/session.canEditSelectedProject` over a
- * `PrivilegeProvider`). With the shipped `serverEnforcedProvider` (D1 option a) every selected
- * project reads "Can edit Project", because the app offers every command and Dataverse decides —
- * the text gets a real per-record answer the day D1 picks the role matrix or the Custom API, and
- * nothing here changes.
+ * `PrivilegeProvider`).
+ *
+ * DIVERGENCE (D1 settled for go-live, 30 Nov 2026): with the shipped `serverEnforcedProvider`
+ * (D1 option a) the app offers every command and Dataverse decides, so it does NOT know the
+ * caller's rights. The canvas shows the platform's answer; this app returns `undefined` and the
+ * header omits the row, instead of reading "Can edit Project" for every project, including for a
+ * user Dataverse would refuse. A provider that answers (`answersPerRecord` not `false`: the role
+ * matrix or the Custom API, D1 options b/c) gets the canvas text back with no change here.
  */
 export function projectPermissionLabel(
   projectId: string | undefined, provider: PrivilegeProvider = serverEnforcedProvider,
-): string {
+): string | undefined {
+  if (provider.answersPerRecord === false) return undefined;
   if (!projectId) return PROJECT_PERMISSION_LABEL.canView;
   const canEdit = canEditSelectedProject(
     provider.forTable(ES.projects).canCreate, provider.forRecord(ES.projects, projectId).canWrite,

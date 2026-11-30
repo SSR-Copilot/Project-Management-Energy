@@ -52,6 +52,12 @@ export interface PrivilegeProvider {
   forTable(entitySet: string): TablePrivileges;
   /** Record-level. The canvas `RecordInfo(record, EditPermission)`. */
   forRecord(entitySet: string, recordId: string): TablePrivileges;
+  /**
+   * Whether the answers above are the caller's real rights. Omitted means `true`. The shipped
+   * `serverEnforcedProvider` sets it to `false`: it allows everything and Dataverse decides, so
+   * a screen must not DISPLAY its answer as a fact (the header's Permissions row, D1 / HP-1).
+   */
+  answersPerRecord?: boolean;
 }
 
 /**
@@ -65,6 +71,7 @@ export interface PrivilegeProvider {
 export const serverEnforcedProvider: PrivilegeProvider = {
   forTable: () => ALLOW_ALL,
   forRecord: () => ALLOW_ALL,
+  answersPerRecord: false,
 };
 
 /** Turns a caught error into the message a user should see for a refused action. */
