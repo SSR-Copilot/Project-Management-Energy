@@ -24,7 +24,7 @@ import {
 import {
   AddRegular, ArrowLeftRegular, ArrowRightRegular, InfoRegular, WarningRegular,
 } from "@fluentui/react-icons";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Choices,
   ConfirmDialog,
@@ -307,6 +307,14 @@ export default function CapexCostsScreen() {
   const [commentsSaving, setCommentsSaving] = useState(false);
   /** CA-15 — a Cost write of this project still running, from any screen or an earlier visit. */
   const writeInFlight = useCostWriteInFlight(projectId);
+  /*
+   * The Add Costs from Table route mounts this screen UNDER the sheet. Its Save shows the canvas texts in its own
+   * overlay ("Checking subaccounts validations..." / "Saving costs..."); this screen's "a change started on another
+   * screen" overlay, a later full-screen portal, covered them (QA, 30 Nov 2026). The commands stay locked by
+   * `writeInFlight`; only the overlay text leaves the sheet's write out while the sheet is open.
+   */
+  const sheetOpen = useLocation().pathname.endsWith("/add-from-table");
+  const writeInFlightOutsideSheet = useCostWriteInFlight(projectId, "add-cost-sheet");
   /** D58 decision 2b — every write-starting command is greyed or ignored while this holds. */
   const writesDisabled = writeCommandsDisabled({
     loading: isLoading, writePending: busy || commentsSaving, writeInFlight,
@@ -527,7 +535,8 @@ export default function CapexCostsScreen() {
         pending: busy, standardName, savingLabel, commentsSaving,
         paidLabel: writes.setPaid.isPending ? paidLabel : null,
       }),
-      ownPending: busy || commentsSaving, writeInFlight,
+      ownPending: busy || commentsSaving,
+      writeInFlight: sheetOpen ? writeInFlightOutsideSheet : writeInFlight,
     })} />
     {actionError ? <div className="canvas-error" role="alert">{actionError}</div> : null}
     {writeError ? (

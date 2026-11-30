@@ -17,12 +17,21 @@ import { useCallback, useEffect, useRef } from "react";
 import { useIsMutating } from "@tanstack/react-query";
 import { useNotify } from "@/components/useNotify";
 import {
-  costWriteKey, leftScreenFailureToast, writeFailureSurface, type CostScreenName,
+  costWriteKey, leftScreenFailureToast, writeFailureSurface, type CostScreenName, type CostWriteFamily,
 } from "@/domain/writeGuard";
 
-/** True while any Cost write of `projectId` is pending, whichever screen (or visit) started it. */
-export function useCostWriteInFlight(projectId: string | undefined): boolean {
-  return useIsMutating({ mutationKey: [...costWriteKey(projectId)] }) > 0;
+/**
+ * True while any Cost write of `projectId` is pending, whichever screen (or visit) started it.
+ *
+ * `except` leaves one family out of the count. The DEVEX/CAPEX screen stays mounted under the Add Costs from
+ * Table sheet (`routes.tsx`), so while the sheet saves it must not cover the sheet's own "Saving costs..." with
+ * its "a change started on another screen" overlay: the sheet is on screen and says what is happening.
+ */
+export function useCostWriteInFlight(projectId: string | undefined, except?: CostWriteFamily): boolean {
+  return useIsMutating({
+    mutationKey: [...costWriteKey(projectId)],
+    ...(except ? { predicate: (m) => m.options.mutationKey?.[2] !== except } : {}),
+  }) > 0;
 }
 
 /**
