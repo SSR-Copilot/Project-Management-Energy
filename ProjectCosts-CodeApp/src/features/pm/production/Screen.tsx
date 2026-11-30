@@ -212,8 +212,11 @@ const useStyles = makeStyles({
   column: {
     display: "flex", flexDirection: "column", gap: "2px", flex: "0 0 450px", maxWidth: "100%", minWidth: 0,
     overflowY: "auto", overflowX: "hidden",
-    paddingTop: "5px", paddingBottom: "5px", paddingLeft: "25px", paddingRight: "5px", boxSizing: "border-box",
+    // 17, not 25: the live canvas puts captions and boxes 8 px further left (PV panel pair, 30 Nov 2026).
+    paddingTop: "5px", paddingBottom: "5px", paddingLeft: "17px", paddingRight: "5px", boxSizing: "border-box",
     "& .fui-Input": { width: "calc(50% + 30px)", maxWidth: "100%" },
+    // An unselected option caption is grey, the selected one black (canvas radio `FontColor`, same pair).
+    "& .canvas-radio-group label:not(:has(input:checked))": { color: tokens.colorNeutralForeground3 },
     // The containers keep their heights; the column scrolls instead of squeezing them together.
     "& > *": { flexShrink: 0 },
     // The radio groups: `rad_…_Assesment` at Y 25 of a 100-high container; the captionless ones at Y 5
@@ -279,8 +282,12 @@ const useStyles = makeStyles({
    * 70-high container — level with the caption row, not beside the box (25 down). The canvas (i)
    * circle is ~20 px across; Fluent's `InfoRegular` draws its circle at 16/20 of the glyph, so 24 px.
    */
-  info: { display: "flex", alignItems: "flex-start", gap: "10px" },
-  infoField: { flex: "0 1 calc(50% + 20px)", minWidth: 0, "& .fui-Input": { width: "100%" } },
+  // 16 px more above Irradiation than the column gap: the canvas leaves ~51 px from "Input Gross Yield"
+  // to the Irradiation caption, the code app had ~34 (PV panel pair, 30 Nov 2026).
+  info: { display: "flex", alignItems: "flex-start", gap: "10px", marginTop: "16px" },
+  // As wide as every other box (`calc(50% + 30px)` of the column), the input filling it — it was ~10 px
+  // narrower, so the ⓘ sat left of the canvas one (PV panel pair, 30 Nov 2026).
+  infoField: { flex: "0 1 calc(50% + 30px)", minWidth: 0, "& .fui-Field .fui-Input": { width: "100%" } },
   infoButton: {
     flexShrink: 0, width: "30px", height: "30px", minWidth: "30px",
     paddingTop: 0, paddingRight: 0, paddingBottom: 0, paddingLeft: 0, color: "#000",
