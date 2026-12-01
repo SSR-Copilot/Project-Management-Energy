@@ -936,7 +936,7 @@ describe("UT-CHKLST abandon and inactivate", () => {
     expect(staging.targetClusterStateId).toBe(STATE_IDS.c3);
     expect(staging.label).toBe("Activate");
     expect(staging.description)
-      .toBe('Do you really want to change the project state to "active"');
+      .toBe('Do you really want to change the project state to "active"?');
   });
 
   it("Inactivate is the same shape against Inactive/ On-hold", () => {

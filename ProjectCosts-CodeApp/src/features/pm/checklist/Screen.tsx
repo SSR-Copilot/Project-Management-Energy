@@ -506,9 +506,12 @@ const ChecklistTaskTable = memo(function ChecklistTaskTable({
             const holding = truncateHolding(row.holdingDescription);
             const personaTip = checklistPersonaTooltip(ra.first, ra.iconVisible);
             const disabledRow = locked || busy;
-            // C1: the actions that depend on the approval settings wait for them; the tooltip says why (it wins over the persona text).
+            // C1: the actions that depend on the approval settings wait for them; the Complete tooltip says why.
             const approvalsOff = approvalsState !== "ready";
-            const rowTip = approvalsHint ?? personaTip;
+            // DIVERGENCE (PBI 15436, "Improvement on Checklist Tool Tip"): the canvas puts the persona list on the Complete
+            // button (`but_…_ListRow_Complete.Tooltip`, Y:3291-3352). It now shows on the ✉ / 👥 approval-mode icon, as
+            // the step bar's gate icon does (`circ_State_Card_Gate_Approval_ToolTip`). Only the C1 hint stays on Complete.
+            const rowTip = approvalsHint;
             // CU-3: the row's buttons are described by the task's title (their aria-labels are the canvas ones and stay).
             const taskTitleId = `checklist-task-${row.id}`;
             const completeButton = (
@@ -572,10 +575,19 @@ const ChecklistTaskTable = memo(function ChecklistTaskTable({
                   <TableCell>
                     {/* ApprovalMode icon · In Progress (or History) · cancel ✕ · Complete · comment. */}
                     <span className={s.rowActions}>
-                      <span className={s.approvalSlot}>
-                        {ra.icon === "Mail" ? <MailRegular className={s.approvalIcon} aria-hidden /> : null}
-                        {ra.icon === "People" ? <PeopleRegular className={s.approvalIcon} aria-hidden /> : null}
-                      </span>
+                      {personaTip && ra.icon ? (
+                        <Tooltip content={<span className={s.preLine}>{lines(personaTip)}</span>} relationship="description" withArrow>
+                          <span className={s.approvalSlot} data-testid="ico_Checklist_DisplayProject_Body_Content_ListRow_ApprovalMode">
+                            {ra.icon === "Mail" ? <MailRegular className={s.approvalIcon} aria-hidden /> : null}
+                            {ra.icon === "People" ? <PeopleRegular className={s.approvalIcon} aria-hidden /> : null}
+                          </span>
+                        </Tooltip>
+                      ) : (
+                        <span className={s.approvalSlot}>
+                          {ra.icon === "Mail" ? <MailRegular className={s.approvalIcon} aria-hidden /> : null}
+                          {ra.icon === "People" ? <PeopleRegular className={s.approvalIcon} aria-hidden /> : null}
+                        </span>
+                      )}
                       {!cancelVisible ? (
                         <Button size="small" appearance="secondary" aria-label={UI.inProgress} aria-describedby={taskTitleId}
                           className={mergeClasses(s.rowButton, row.taskState === CHOICE_PROCESS.taskState.inProgress && s.inProgressOn, s.inProgressHover)}

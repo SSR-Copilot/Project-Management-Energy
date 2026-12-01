@@ -179,10 +179,11 @@ const useStyles = makeStyles({
     /*
      * The `lbl_…_ErrorMessage` labels are classic `Label@2.5.1`: `Color: gblAppColors.Error`
      * (= `palette.akzent5`), `Size: 9` (12 px), `Height: 16` — one line, cut with an ellipsis —
-     * and no icon; the label's own 5-px padding insets the text from the caption.
+     * and no icon; the label's own 5-px padding insets the text from the caption. No `FontWeight` on any of the
+     * 13 labels, so REGULAR, not canvas.css's 600 (bug 15434).
      */
     "& .fui-Field__validationMessage": {
-      display: "block", minWidth: 0, maxWidth: "100%", paddingLeft: "5px",
+      display: "block", minWidth: 0, maxWidth: "100%", paddingLeft: "5px", fontWeight: 400,
       color: palette.akzent5, fontSize: "12px", lineHeight: "16px",
       whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
     },

@@ -81,7 +81,12 @@ const C = "ProjectPlanning_DisplayProjectBodyRightContent";
 // itself to the viewport; the old inner scroll box (which cut off the Permits grid) is gone.
 const useStyles = makeStyles({
   // The right content: a white vertical autolayout, no padding and no gap.
-  page: { display: "flex", flexDirection: "column", flex: "1 0 auto", minWidth: 0, backgroundColor: palette.white },
+  page: {
+    display: "flex", flexDirection: "column", flex: "1 0 auto", minWidth: 0, backgroundColor: palette.white,
+    // Bug 15434: the Planning error labels set no `FontWeight` (Project Planning Screen.pa.yaml), so REGULAR, not
+    // canvas.css's 600. (0,3,0) outranks that rule; the two panels below repeat it (they render outside the page).
+    "& .fui-Field .fui-Field__validationMessage": { fontWeight: 400 },
+  },
   // The tab body has the only FillPortion, so the button row sits at the bottom.
   body: { display: "flex", flexDirection: "column", flex: "1 0 auto", minWidth: 0 },
   // `con_Milestones_Page_LockMessage_5`: Fill RGBA(89,89,89,1), horizontal, gap 10, PaddingLeft 20,
@@ -324,6 +329,7 @@ const useStyles = makeStyles({
     },
   },
   aqPanelSkin: {
+    "& .fui-Field .fui-Field__validationMessage": { fontWeight: 400 },
     // A 48 px header whose title wraps where the canvas's does (its font is wider).
     "&.canvas-panel .canvas-panel-header": {
       height: "48px", minHeight: "48px", paddingTop: "4px", paddingBottom: "4px",
@@ -389,6 +395,7 @@ const useStyles = makeStyles({
     },
   },
   permitPanelSkin: {
+    "& .fui-Field .fui-Field__validationMessage": { fontWeight: 400 },
     "&.canvas-panel .canvas-panel-header": { height: "48px" },
     "&.canvas-panel .canvas-panel-header h2": { fontSize: "16px", fontWeight: tokens.fontWeightBold },
     "&.canvas-panel .canvas-panel-header button": { color: "rgba(255, 255, 255, 0.6)", outlineStyle: "none" },

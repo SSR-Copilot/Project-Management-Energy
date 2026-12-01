@@ -136,7 +136,11 @@ export const useStyles = makeStyles({
     [media.belowMd]: { gridTemplateColumns: "minmax(0, 1fr)", rowGap: space.l },
   },
   replaceGridPv: { gridTemplateColumns: "310px 310px", columnGap: "40px" },
-  replaceColumn: { display: "flex", flexDirection: "column", gap: space.m, minWidth: 0 },
+  replaceColumn: {
+    display: "flex", flexDirection: "column", gap: space.m, minWidth: 0,
+    // Bug 15434: the Replace panels' messages are regular too (see `panelBody`).
+    "& .fui-Field .fui-Field__validationMessage": { fontWeight: 400 },
+  },
   /**
    * The "Replace to" country toggle: its caption runs ~50 px past the 314-px fields on the canvas, so
    * it wraps on two lines (about 300 px of text), not three (user screenshot, 3 Nov 2026).
@@ -365,7 +369,12 @@ export const useStyles = makeStyles({
     "&:disabled .fui-Button__icon": { color: palette.white },
     "&:disabled svg": { color: palette.white },
   },
-  panelBody: { display: "flex", flexDirection: "column", gap: space.m },
+  panelBody: {
+    display: "flex", flexDirection: "column", gap: space.m,
+    // Bug 15434: none of the 51 `lbl_…_ErrorMessage` of Project Generators Screen.pa.yaml sets a `FontWeight`, so the
+    // panels' messages are REGULAR, not canvas.css's 600. (0,3,0) outranks that rule. (`replaceColumn` repeats it.)
+    "& .fui-Field .fui-Field__validationMessage": { fontWeight: 400 },
+  },
   /**
    * `con_…_Filter_CountryAvailability`, under the toggle: `ico_…_Filter_Message` (18 px, X 15,
    * Success / Warning) and the message 20 px right of it.
