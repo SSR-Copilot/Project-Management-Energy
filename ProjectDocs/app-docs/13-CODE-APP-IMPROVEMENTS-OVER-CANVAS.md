@@ -269,6 +269,8 @@ earlier decisions D19, D22 and D24 and are waiting on the product owner (D36 §6
 
 - **Capex Comments panel, no "Required" under an empty Year (1 Dec 2026, CA-32, fixed, awaiting approval).** The code app showed its own red "Required" under Year the moment "Comments to payment date" was chosen, before the user had touched the field, and it never blocked Save. The canvas has no such text (`drp_Draft_Edit_Year_Value`, `:9213-9263`; Save reads blank comment text only, `:10058-10067`). The message is removed; Save is unchanged. UT-CMT-056, UT-CMT-074.
 
+- **Capex Comments Save keeps its status until the grid is current (1 Dec 2026, CA-33, fixed, awaiting approval).** The code app ended "Saving comments..." when the grid's re-read of the comments STARTED, so a deleted comment's red dot stayed on the grid for the length of that read. The canvas keeps its spinner through `Select(btn_Capex_Cost_Refresh_Capex_Cost_Code)` (`:10216-10222`); the status now waits for the re-read, as the canvas does. A delete that has landed also leaves the cached threads at once, so the dot goes as soon as the delete returns (an improvement on the canvas, which waits for its full refresh). UT-CMT-GRIDSYNC-001/002/003, UT-CAPEXINV-OPT-107/108.
+
 ### E. Cost — Add Cost from Table
 
 | Canvas challenge | Code app |

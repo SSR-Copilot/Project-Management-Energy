@@ -499,6 +499,14 @@ export function CommentsPanel(props: CommentsPanelProps) {
   });
   const valid = canSaveComments(drafts, deletedIds);
 
+  /**
+   * CA-33: re-reads the comment threads (the panel's and the grid's category query) and resolves when they have landed. A failed
+   * re-read is never thrown: the grid's own query shows its error state, and the save's outcome has already been reported.
+   */
+  const refreshGrid = async (): Promise<void> => {
+    try { await writes.invalidate(); } catch { /* shown by the grid's own query (rule 19) */ }
+  };
+
   const commit = async () => {
     if (!contractId || saving) return;
     /*
@@ -577,13 +585,16 @@ export function CommentsPanel(props: CommentsPanelProps) {
         });
       }
       // NOTES 4 of the integration spec: re-fetch so the grid's red dots refresh.
-      writes.invalidate();
+      // CA-33: WAITED FOR. The canvas keeps its spinner up through `Select(btn_Capex_Cost_Refresh_Capex_Cost_Code)`
+      // (`Capex Costs Screen.pa.yaml:10216-10222`); the status here ended as soon as the re-read STARTED, so the grid still showed
+      // a deleted comment's red dot for the length of that read, with nothing on screen saying the screen was not current yet.
+      await refreshGrid();
     } catch (e) {
       // CA-15 / CA-18: a refused save or delete (`deleteComment` throws since CA-18) stops the
       // remaining writes. Part of the commit may have landed, so the threads are refetched as on
       // success, and the failure is shown — never swallowed (rule 3).
       reportFailure(commentsSaveFailed(e instanceof Error ? e.message : String(e)), onSaveError);
-      writes.invalidate();
+      await refreshGrid();
     } finally {
       setSaving(false);
       onSavingChange?.(false);

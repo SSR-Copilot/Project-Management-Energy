@@ -7,6 +7,7 @@ import { COST_REFRESH_ON_FAILURE, LEASE_LEAN_RELOAD } from "@/data/leaseOpexFlag
 import { loadActiveWtgCount, loadStandardAssumptions } from "@/data/standardContracts";
 import { CAPEX_OPT } from "@/data/capexOptFlags";
 import { isPerWtgUnit } from "@/features/cost/capex-costs/standardContracts";
+import type { CapexComment } from "@/features/cost/capex-costs/comments";
 import { deleteComment, loadComments, saveComment } from "@/data/comments";
 import { standardContractExists } from "@/data/costBook";
 import { loadMilestoneDurations } from "@/data/milestoneDurations";
@@ -892,18 +893,28 @@ export function useCommentWrites() {
    * the invalidation to the panel's single contract — which is what this did — refreshed the
    * panel and left the dots showing the pre-save state until the next reload.
    */
-  const invalidate = () => {
+  const invalidate = (): Promise<void> =>
     // B2 (OPT-12): a comment save or delete writes only `vsb_capexcomments`. The dots and threads are built from this query
     // (`gridCommentIndicators(commentThreads(comments), commentCosts(book.lines))`); the cost book has no comment field
     // (`CostLine.comments` is always `[]`), so it is no longer reloaded (it was: accounts, payer defaults, contracts, payments).
-    void client.invalidateQueries({ queryKey: COMMENTS_KEY });
-  };
+    // CA-33: RETURNED, not fire-and-forget. The promise settles when the active comment queries (the grid's category read) have
+    // re-read, so the panel's save can keep its "Saving comments..." status up until the grid shows what was saved.
+    client.invalidateQueries({ queryKey: COMMENTS_KEY });
   const mutationKey = costWriteKey(projectId, "capex-comments"); // CA-15
   const save = useMutation({
     mutationKey,
     mutationFn: (args: Omit<Parameters<typeof saveComment>[0], "owningBusinessUnitId">) =>
       saveComment({ ...args, owningBusinessUnitId: project?.owningBusinessUnitId }),
   });
-  const remove = useMutation({ mutationKey, mutationFn: (id: string) => deleteComment(id) });
+  const remove = useMutation({
+    mutationKey,
+    mutationFn: (id: string) => deleteComment(id),
+    // CA-33: `deleteComment` rejects when Dataverse refuses (CA-18), so a delete that resolves has landed and is final. The row
+    // leaves every cached thread list now, and the grid's red dot with it, without waiting for the re-read that follows the save.
+    onSuccess: (_data, id) => {
+      client.setQueriesData<CapexComment[]>({ queryKey: COMMENTS_KEY }, (old) =>
+        old?.some((c) => c.id === id) ? old.filter((c) => c.id !== id) : old);
+    },
+  });
   return { save, remove, invalidate };
 }

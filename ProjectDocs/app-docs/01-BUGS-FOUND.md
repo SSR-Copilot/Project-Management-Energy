@@ -1466,6 +1466,37 @@ for `canSaveComments`, which ignores it (UT-CMT-045), so Save behaviour is uncha
 Pinned by UT-CMT-056 and UT-CMT-074 (now assert no "Required" text and no `aria-invalid` on Year).
 Not changed: the Year / Month lists, the empty start, Save gating, the `alignItems: start` guard from CA-14.
 
+### CA-33 · CAPEX Comments: after a Save the grid kept a deleted comment's red dot while the "Saving comments..." status had already ended (found 1 Dec 2026, fixed 1 Dec 2026, uncommitted)
+
+**A code-app defect** (the save status ended before the screen was current). Reported 1 Dec 2026: delete a comment, Save, and the
+DEVEX/CAPEX grid still shows its red dot for a while after the status has gone; the whole Save feels slow.
+
+**Cause.**
+- `CommentsPanel.commit()` ran the writes, then called `writes.invalidate()` and went straight to `finally { setSaving(false) }`.
+  `invalidate()` was `void client.invalidateQueries(...)`: it STARTS the re-read of `["capex-comments"]` (the grid's category query,
+  one `vsb_capexcomments` read per 40 contracts of the open category) and does not wait for it.
+- So the "Saving comments..." status and the greyed controls ended when the re-read began. The grid recomputes its dots from that
+  query's data, so the dot of a comment that was already deleted in Dataverse stayed until the re-read landed, with nothing on
+  screen saying the grid was not current. The delay is the delete round trip, then the re-read round trip, in sequence.
+- The canvas does not do this: its Save runs `Select(btn_Capex_Cost_Refresh_Capex_Cost_Code)` and only then clears the spinner
+  (`Capex Costs Screen.pa.yaml:10216-10222`).
+- Checked and NOT the cause: `loadComments` has no memo (a re-read always asks Dataverse), the dots are recomputed from the query
+  data (`Screen.tsx:446`), and `PcfGrid` repaints on a change of the flags (`PcfGrid.tsx:85-99`). The user's reading of the symptom
+  (status ends early, grid stale) was right; the delay itself is not a defect in the data path, it is two sequential requests.
+
+**Fixed (1 Dec 2026).**
+1. `useCommentWrites().invalidate()` now RETURNS the promise of `invalidateQueries`, and `commit()` awaits it (success and failure
+   paths) before it clears the saving state. The status, the greyed write controls and the grid's own refresh now end together.
+   A failed re-read never throws out of the commit; the grid's own query shows its error state.
+2. `useCommentWrites().remove` drops a deleted row from every cached `["capex-comments", …]` list in `onSuccess` (a resolved
+   `deleteComment` has landed, CA-18), so the red dot goes the moment the delete returns, not when the re-read ends. A list that never
+   held the row keeps its identity; a refused delete changes nothing.
+
+Pinned by UT-CMT-GRIDSYNC-001/002/003 and UT-CAPEXINV-OPT-107/108 (001, 002, 107 and 108 fail on the old code).
+Not changed: the write order, the 4-wide delete overlap (CA-15), the panel closing first (decision 7a), the re-read itself.
+Needs a look in the running app: delete a comment on a contract that has only that one comment, Save, and watch the red dot and the
+status line.
+
 ---
 
 ## Verification notes

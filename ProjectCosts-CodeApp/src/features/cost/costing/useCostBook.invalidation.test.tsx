@@ -5,7 +5,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import type { CostLine } from "./model";
 
@@ -87,6 +87,52 @@ describe("useCommentWrites — a comment save refreshes the comments only (OPT-1
     const { hook, keys } = setup(() => useCommentWrites());
     act(() => { hook.result.current.invalidate(); });
     expect(keys()).toEqual([COMMENTS]);
+  });
+
+  it("UT-CAPEXINV-OPT-107 invalidate() returns a promise that settles only after an active comments query has re-read (CA-33)", async () => {
+    const { client, hook } = setup(() => useCommentWrites());
+    const reads: (() => void)[] = [];
+    // An active category query (the grid's) whose reads are held open, one entry per read the query starts.
+    const observer = new QueryObserver(client, {
+      queryKey: ["capex-comments", "a,b"],
+      queryFn: () => new Promise<unknown[]>((resolve) => { reads.push(() => resolve([])); }),
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
+    await waitFor(() => expect(reads).toHaveLength(1));
+    reads[0]?.(); // the first read lands: the query now holds data and is idle, like the grid's after it loaded
+    await waitFor(() => expect(observer.getCurrentResult().isSuccess).toBe(true));
+
+    let settled = false;
+    const pending = hook.result.current.invalidate().then(() => { settled = true; });
+    await waitFor(() => expect(reads).toHaveLength(2)); // the invalidation started a fresh read
+    await Promise.resolve();
+    expect(settled).toBe(false); // the re-read has not landed: the caller is still waiting
+
+    reads[1]?.();
+    await pending;
+    expect(settled).toBe(true);
+    unsubscribe();
+  });
+
+  it("UT-CAPEXINV-OPT-108 a delete that lands drops the row from every cached comment list at once, and a refused delete drops nothing (CA-33)", async () => {
+    const row = (id: string, contractId: string) => ({ id, contractId, text: id }) as never;
+    const { client, hook } = setup(() => useCommentWrites());
+    client.setQueryData(["capex-comments", "c1,c2"], [row("x", "c1"), row("y", "c1"), row("z", "c2")]);
+    client.setQueryData(["capex-comments", "c1"], [row("x", "c1"), row("y", "c1")]);
+    client.setQueryData(["capex-comments", "c3"], [row("q", "c3")]);
+
+    await act(async () => { await hook.result.current.remove.mutateAsync("x"); });
+    expect(comments.deleteComment).toHaveBeenCalledWith("x");
+    expect((client.getQueryData(["capex-comments", "c1,c2"]) as { id: string }[]).map((c) => c.id)).toEqual(["y", "z"]);
+    expect((client.getQueryData(["capex-comments", "c1"]) as { id: string }[]).map((c) => c.id)).toEqual(["y"]);
+    // A list that never held the row keeps its identity.
+    const untouched = client.getQueryData(["capex-comments", "c3"]);
+    await act(async () => { await hook.result.current.remove.mutateAsync("x"); });
+    expect(client.getQueryData(["capex-comments", "c3"])).toBe(untouched);
+
+    comments.deleteComment.mockRejectedValueOnce(new Error("HTTP 403 Forbidden"));
+    await act(async () => { await hook.result.current.remove.mutateAsync("y").catch(() => undefined); });
+    expect((client.getQueryData(["capex-comments", "c1,c2"]) as { id: string }[]).map((c) => c.id)).toEqual(["y", "z"]);
   });
 });
 

@@ -242,6 +242,59 @@ describe("CommentsPanel", () => {
     expect(document.querySelector(".fui-Spinner")).toBeNull();
   });
 
+  it("UT-CMT-GRIDSYNC-001 a delete-only save keeps 'Saving comments...' up until the grid's re-read has landed (CA-33)", async () => {
+    // The canvas keeps its spinner through `Select(btn_Capex_Cost_Refresh_Capex_Cost_Code)` (`:10216-10222`): the status must not
+    // end when the re-read STARTS, or the grid still shows the deleted comment's red dot with nothing saying it is not current.
+    data = [comment({ id: "old-1", text: "To delete" })];
+    let reRead = () => {};
+    invalidate.mockImplementationOnce(() => new Promise<void>((resolve) => { reRead = resolve; }));
+    const onSavingChange = vi.fn();
+    mount({ onSavingChange });
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(removeMutation.mutateAsync).toHaveBeenCalledWith("old-1"));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(1));
+    // Every write has landed and the re-read is running: the status is still up, the controls still greyed.
+    expect(screen.getByText("Saving comments...")).toBeTruthy();
+    expect(onSavingChange).not.toHaveBeenCalledWith(false);
+
+    reRead();
+    await waitFor(() => expect(screen.queryByText("Saving comments...")).toBeNull());
+    expect(onSavingChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("UT-CMT-GRIDSYNC-002 a refused write still waits for the re-read, and still shows the failure (CA-33, CA-18)", async () => {
+    data = [comment({ id: "old-1", text: "To delete" })];
+    removeMutation.mutateAsync = vi.fn(async () => { throw new Error("HTTP 403 Forbidden"); });
+    let reRead = () => {};
+    invalidate.mockImplementationOnce(() => new Promise<void>((resolve) => { reRead = resolve; }));
+    const onSaveError = vi.fn();
+    const onSavingChange = vi.fn();
+    mount({ onSaveError, onSavingChange });
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(onSaveError).toHaveBeenCalledWith(commentsSaveFailed("HTTP 403 Forbidden")));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(1));
+    expect(screen.getByText("Saving comments...")).toBeTruthy();
+    expect(onSavingChange).not.toHaveBeenCalledWith(false);
+
+    reRead();
+    await waitFor(() => expect(onSavingChange).toHaveBeenLastCalledWith(false));
+  });
+
+  it("UT-CMT-GRIDSYNC-003 a re-read that fails does not leave the status up or break the commit (CA-33)", async () => {
+    invalidate.mockImplementationOnce(() => Promise.reject(new Error("re-read failed")));
+    const onSavingChange = vi.fn();
+    mount({ onSavingChange });
+    fireEvent.click(screen.getByRole("button", { name: "Add Comment" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Comment" }), { target: { value: "Added" } });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(onSavingChange).toHaveBeenLastCalledWith(false));
+    expect(screen.queryByText("Saving comments...")).toBeNull();
+  });
+
   it("UT-CMT-BUSY-002 while the comments load, an inline spinner with the verbatim text shows", () => {
     isLoading = true;
     data = undefined;
