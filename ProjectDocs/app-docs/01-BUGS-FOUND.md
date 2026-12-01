@@ -1497,6 +1497,38 @@ Not changed: the write order, the 4-wide delete overlap (CA-15), the panel closi
 Needs a look in the running app: delete a comment on a contract that has only that one comment, Save, and watch the red dot and the
 status line.
 
+### CA-34 · Add Costs from Table: pasting a table again with one contract changed cuts the table off at the changed row (found 1 Dec 2026 by the business stakeholders, fixed 1 Dec 2026, uncommitted)
+
+**A canvas / PCF defect, reproduced by the port** (`SOURCE DEFECT`, D166). Reported: *copy a table from Excel into the sheet and
+save; change one contract and copy it again; the table is cut off at the line where the change was made.*
+
+**Steps.** Open Add Costs from Table, select the whole worksheet (the corner cell), paste the 25-line table of
+`Example Cost Data Load CAPEX & DEVEX 1.xlsx` (two accounts of 10 contracts), Save. Select the whole worksheet again and paste
+that workbook's `Sheet1`: the same table with contract 6 of account 80000 changed. The sheet ends after contract 6.
+
+**Cause.**
+- `SpreadSheet.tsx` `handleChange`, whole-worksheet branch (a port of the PCF's `CASE_1_CLEAR_UNCHANGED_ROWS_AND_TRIM`). A paste over
+  the whole worksheet is meant to REPLACE the sheet, so the rows after the pasted table are removed.
+- It works out the pasted length from the rows that DIFFER from the sheet before the paste (`lastChangedRow`) and keeps
+  `slice(0, lastChangedRow + 1)`. A pasted row equal to what the sheet already held is taken for "not pasted".
+- So re-pasting a table with one changed contract keeps rows only up to that contract, and every unchanged row after it (the rest
+  of the account and the whole next account) is dropped. Changing contract 1 leaves 4 rows, contract 6 leaves 9, contract 10 or
+  an unrelated table leaves them all, which is why the bug looked intermittent.
+- A first paste is not affected when its last line differs from what the sheet held (an empty or different sheet).
+- It is data-losing, not cosmetic: the next Save deletes the dropped contracts with their cost history (`CANVAS_PARITY_DELETION`).
+
+**Fixed (1 Dec 2026), D166.**
+1. `useTrimmedGridPaste` reports the number of lines the library receives (`pastedLineCount`). The sheet takes that reading for the
+   change the paste causes (2 s) and keeps `startRow + lines` rows (`wholeSheetKeepRows`). A changed row is never dropped, the sheet
+   never grows, a non-paste edit keeps the canvas rule.
+2. Unchanged on purpose: a whole-worksheet paste still replaces the sheet (a shorter table removes the rows after it), an identical
+   paste leaves the sheet alone, the header stays, the cell rules are untouched.
+3. The canvas rule stays as `wholeSheetKeepRowsCanvasParity`; `WHOLE_SHEET_PASTE_EXTENT = false` brings it back.
+
+Pinned by UT-ADDCOST-PASTE-010..013 (the real sheet; 010, 011, 012 failed before the fix) and UT-ADDCOST-PASTE-020..025.
+Needs a look in the running app with the stakeholders' workbook: first paste and Save, then `Sheet1` and Save, and confirm that all
+25 rows stay and only contract 6 changes.
+
 ---
 
 ## Verification notes

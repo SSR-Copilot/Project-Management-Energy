@@ -9,7 +9,7 @@
  * caller must still re-hydrate.
  */
 import { StrictMode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render } from "@testing-library/react";
 import { SpreadSheetComp, type SheetGrid } from "./SpreadSheet";
 import { FALLBACK_VISIBLE_ROWS, OVERSCAN_ROWS } from "./rowWindow";
@@ -242,6 +242,113 @@ describe("SpreadSheetComp Add Row", () => {
     const unmapped = new Map([["99999_0", "DevCo"]]);
     rerender(<SpreadSheetComp data={g} onDataChange={onDataChange} {...props} payerDefaults={unmapped} addRowToken={2} />);
     expect((onDataChange.mock.calls.at(-1)?.[0] as SheetGrid).at(-1)?.[3]?.value).toBe("");
+  });
+});
+
+/*
+ * CA-34 (1 Dec 2026): pasting a whole Excel table over a sheet that already holds it, with ONE contract changed, cut the table
+ * off at the changed row. The PCF's whole-worksheet rule worked out how many rows were pasted from which rows DIFFERED from the
+ * sheet, so every unchanged row after the last difference counted as "not pasted" and was dropped. The paste's own length (the
+ * clipboard's lines) now says how far the table runs. The example data is the stakeholders' workbook in shape: two accounts of
+ * ten contracts each ("Example Cost Data Load CAPEX & DEVEX 1.xlsx"), every month 1388, contract 6 of account 80000 changed.
+ */
+describe("SpreadSheetComp whole-worksheet paste (CA-34)", () => {
+  class StubDataTransfer {
+    private readonly items = new Map<string, string>();
+    setData(type: string, value: string) { this.items.set(type, value); }
+    getData(type: string) { return this.items.get(type) ?? ""; }
+  }
+  class StubClipboardEvent extends Event {
+    readonly clipboardData: StubDataTransfer | null;
+    constructor(type: string, init?: EventInit & { clipboardData?: StubDataTransfer }) {
+      super(type, init);
+      this.clipboardData = init?.clipboardData ?? null;
+    }
+  }
+  const MONTHS = 3;
+  const months = (v: string) => Array.from({ length: MONTHS }, () => v);
+  /** The workbook's rows as tab-separated cells: header, then per account the account row, its sub-account row and 10 contracts. */
+  const tableRows = (changed?: { contract: number; value: string }): string[][] => {
+    const rows: string[][] = [["Account Number", "Account Name", "Cost Description", "Cost Paid By", "Depreciation", "Apply VAT", "01/2025", "02/2025", "03/2025"]];
+    for (const [number, name] of [["80000", "Turbine / PV Supply Agreement"], ["80001", "Additional WTG / PV Costs"]] as const) {
+      rows.push([number, name, "*Account*", "", "", "", ...months("")]);
+      rows.push([`${number}_0`, name, "", "", "", "", ...months("")]);
+      for (let c = 1; c <= 10; c += 1) {
+        const hit = number === "80000" && changed?.contract === c;
+        rows.push(["", "", String(c), "DevCo", "Yes", "No", hit ? changed.value : "1388", "1388", "1388"]);
+      }
+    }
+    return rows;
+  };
+  const toGrid = (rows: string[][]): SheetGrid => rows.map((r) => r.map((value) => ({ value })));
+  const asClipboard = (rows: string[][]) => `${rows.map((r) => r.join("\t")).join("\r\n")}\r\n`; // Excel ends the range with one break
+  const firstCells = (g: SheetGrid) => g.map((r) => r[0]?.value);
+
+  const mountAndSelectAll = (data: SheetGrid) => {
+    const onDataChange = vi.fn();
+    const view = render(<SpreadSheetComp data={data} onDataChange={onDataChange} {...props} />);
+    const corner = view.container.querySelector("tr th") as HTMLElement;
+    act(() => { fireEvent.click(corner); }); // the corner cell selects the whole worksheet and activates A1
+    return { ...view, onDataChange };
+  };
+  const pasteText = (container: HTMLElement, text: string) => {
+    const data = new StubDataTransfer();
+    data.setData("text/plain", text);
+    const target = (container.querySelector(".Spreadsheet__active-cell") ?? container.querySelector("td")) as HTMLElement;
+    act(() => { target.dispatchEvent(new StubClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true })); });
+  };
+  const reported = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls.at(-1)?.[0] as SheetGrid;
+
+  beforeEach(() => {
+    vi.stubGlobal("ClipboardEvent", StubClipboardEvent);
+    vi.stubGlobal("DataTransfer", StubDataTransfer);
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("UT-ADDCOST-PASTE-010 pasting the table again with ONE contract changed keeps every row after the changed one", () => {
+    const { container, onDataChange } = mountAndSelectAll(toGrid(tableRows()));
+    const before = reported(onDataChange);
+    expect(before).toHaveLength(25);
+
+    pasteText(container, asClipboard(tableRows({ contract: 6, value: "8999" })));
+
+    const after = reported(onDataChange);
+    // Contract 6 of account 80000 is grid row 8 (header 0, account 1, sub-account 2, contracts 1-6 = rows 3-8).
+    expect(after[8]?.[6]?.value).toBe("8999");
+    // Before the fix the table ended here (9 rows): contracts 7-10 and the whole of account 80001 were gone.
+    expect(after).toHaveLength(25);
+    expect(firstCells(after)).toEqual(firstCells(before));
+    expect(after.at(-1)?.[2]?.value).toBe("10");
+  });
+
+  it("UT-ADDCOST-PASTE-011 a change in the FIRST contract keeps the rest, and a change in the LAST keeps all", () => {
+    const first = mountAndSelectAll(toGrid(tableRows()));
+    pasteText(first.container, asClipboard(tableRows({ contract: 1, value: "5" })));
+    expect(reported(first.onDataChange)).toHaveLength(25);
+    expect(reported(first.onDataChange)[3]?.[6]?.value).toBe("5"); // contract 1 is grid row 3
+    first.unmount();
+
+    const last = mountAndSelectAll(toGrid(tableRows()));
+    pasteText(last.container, asClipboard(tableRows({ contract: 10, value: "7" })));
+    expect(reported(last.onDataChange)).toHaveLength(25);
+  });
+
+  it("UT-ADDCOST-PASTE-012 a shorter table still REPLACES the sheet: rows past the pasted table go (the PCF's intent)", () => {
+    const { container, onDataChange } = mountAndSelectAll(toGrid(tableRows()));
+    // Only the first account (header + account + sub-account + 10 contracts = 13 lines), one contract changed.
+    pasteText(container, asClipboard(tableRows({ contract: 6, value: "8999" }).slice(0, 13)));
+    const after = reported(onDataChange);
+    expect(after).toHaveLength(13);
+    expect(after[8]?.[6]?.value).toBe("8999");
+    expect(firstCells(after)).not.toContain("80001");
+  });
+
+  it("UT-ADDCOST-PASTE-013 pasting an identical table changes nothing, and the sheet is not wiped", () => {
+    const { container, onDataChange } = mountAndSelectAll(toGrid(tableRows()));
+    const before = reported(onDataChange);
+    pasteText(container, asClipboard(tableRows()));
+    expect(reported(onDataChange)).toHaveLength(25);
+    expect(firstCells(reported(onDataChange))).toEqual(firstCells(before));
   });
 });
 

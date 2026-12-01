@@ -9168,6 +9168,42 @@ The "Before pushing to DEV" checklist ran as in §7: `npm ci` exit 0; `check:pow
 **WAIVED: step 5, the local smoke test with `pac code run`**, for the reason in §7 (it needs a signed-in browser). The owner's check on DEV: on a PM screen, the user menu (top right) shows no "Permissions" row; the other menu rows are unchanged; the Cost screens are as before.
 - **Rollback, if a check fails:** push `957a247` the same way.
 
+### 13. DEV push of `8f310c1` (Production panel canvas parity), local smoke test waived (30 Nov 2026)
+
+`8f310c1` (`9daa343` plus Tanya Amera's Production panel fix `500eff6` / merge `75308f3`, which changes `features/pm/production/Screen.tsx` only, and the documentation commit `8f310c1`, which adds `ProjectDocs/app-docs/delivery-docs/`) is on `master` and `RounakDev1` in GitHub and, as a code snapshot, on Azure `develop` (`6a83ccc`). It was pushed to VSBCloud_Dev from a scratch worktree at that commit; `lastpublishtime` of the app (`807a2fba-665c-40f3-b158-ffe822aa7da4`) reads 30.11.2026 14:18.
+
+The "Before pushing to DEV" checklist ran as in §7: `npm ci` exit 0; `check:power` 96 registered, 0 problems; `npm run verify` exit 0 in one pass, 501 files (1 skipped) and 8,400 tests passed (21 skipped, 3 todo), build green; `knip@5` 41 unused files and the same 2 old unlisted dependencies; the duplicate check found only the three waived `*MultipleModel.ts` stubs and the three canvas-drift test fixtures; `pac org who` and `power.config.json` name VSBCloud_Dev (`be41add6-6f60-ebb0-9c73-2480d6bc615d`); `app push --non-interactive` exit 0, `power.config.json` changed in line endings only. The E2E parity suite was not run (not requested).
+
+**WAIVED: step 5, the local smoke test with `pac code run`**, for the reason in §7 (it needs a signed-in browser). The owner's check on DEV: open Production, then Add and Edit a PV and a WTG panel and compare them with the canvas.
+- **Rollback, if a check fails:** push `9daa343` the same way.
+
+### 14. DEV push of `24d78bd` (Add Costs from Table save status), local smoke test waived (30 Nov 2026)
+
+`24d78bd` (`8f310c1` plus Tanya Amera's fix `21c998f`, merged in `24d78bd`: the Add Costs from Table sheet shows its own save status, not "another screen"; `features/cost/costing/useCostWriteFlight.ts` and the CAPEX screen) is on `master` and `RounakDev1` in GitHub and, as a code snapshot, on Azure `develop` (`08e2bdd`). It was pushed to VSBCloud_Dev from a scratch worktree at that commit; `lastpublishtime` of the app (`807a2fba-665c-40f3-b158-ffe822aa7da4`) reads 30.11.2026 15:53.
+
+The "Before pushing to DEV" checklist ran as in §7: `npm ci` exit 0; `check:power` 96 registered, 0 problems; `npm run verify` exit 0 in one pass, 501 files (1 skipped) and 8,400 tests passed (21 skipped, 3 todo), build green; `knip@5` 41 unused files and the same 2 old unlisted dependencies; the duplicate check found only the three waived `*MultipleModel.ts` stubs and the three canvas-drift test fixtures; `pac org who` and `power.config.json` name VSBCloud_Dev (`be41add6-6f60-ebb0-9c73-2480d6bc615d`); `app push --non-interactive` exit 0, `power.config.json` changed in line endings only. The E2E parity suite was not run (not requested).
+
+**WAIVED: step 5, the local smoke test with `pac code run`**, for the reason in §7 (it needs a signed-in browser). The owner's check on DEV: on Add Costs from Table and CAPEX, save and confirm the sheet's status message names the sheet, not another screen.
+- **Rollback, if a check fails:** push `8f310c1` the same way.
+
+### 15. DEV push of `d8cc488` (CAPEX Comments: no "Required" under Year, CA-32), local smoke test waived (1 Dec 2026)
+
+`d8cc488` (`24d78bd` plus CA-32: the CAPEX Comments panel no longer shows its own red "Required" under an empty Year when the type is "Comments to payment date"; `features/cost/capex-costs/CommentsPanel.tsx` and its test; `01-BUGS-FOUND.md` CA-32, file 13) is on `master` and `RounakDev1` in GitHub and, as a code snapshot, on Azure `develop` (`5f0ce5e`, parent `08e2bdd`). It was pushed to VSBCloud_Dev from a scratch worktree at that commit; `lastpublishtime` of the app (`807a2fba-665c-40f3-b158-ffe822aa7da4`) reads 01.12.2026 12:48.
+
+The "Before pushing to DEV" checklist ran as in §7: `npm ci` exit 0; `check:power` 96 registered, 0 problems; `npm run verify` exit 0, 501 files (1 skipped) and 8,400 tests passed (21 skipped, 3 todo), build green; `knip@5` 41 unused files and the same 2 old unlisted dependencies; the duplicate check found only the three waived `*MultipleModel.ts` stubs and the three canvas-drift test fixtures; `pac org who` and `power.config.json` name VSBCloud_Dev (`be41add6-6f60-ebb0-9c73-2480d6bc615d`); `app push --non-interactive` exit 0, `power.config.json` changed in line endings only. The E2E parity suite was not run (not requested).
+
+**WAIVED: step 5, the local smoke test with `pac code run`**, for the reason in §7 (it needs a signed-in browser). The owner's check on DEV: open a CAPEX contract's Comments panel, add a comment, set Type to "Comments to payment date", and confirm no "Required" text appears under the empty Year; confirm Save still follows the comment text only.
+- **Rollback, if a check fails:** push `24d78bd` the same way.
+
+### 16. DEV push of `1ee82fb` (CAPEX Comments: Save keeps its status until the grid is current, CA-33), local smoke test waived (1 Dec 2026)
+
+`1ee82fb` (`d8cc488` plus CA-33: the CAPEX Comments Save waits for the grid's re-read of the comments before it clears "Saving comments...", and a deleted comment leaves the cached threads at once, so its red dot goes as soon as the delete returns; `features/cost/capex-costs/CommentsPanel.tsx`, `features/cost/costing/useCostBook.ts` and their tests; `01-BUGS-FOUND.md` CA-33, file 13) is on `master` and `RounakDev1` in GitHub and, as a code snapshot, on Azure `develop` (`0851e71`, parent `5f0ce5e`). It was pushed to VSBCloud_Dev from a scratch worktree at that commit; `lastpublishtime` of the app (`807a2fba-665c-40f3-b158-ffe822aa7da4`) reads 01.12.2026 13:51.
+
+The "Before pushing to DEV" checklist ran as in §7: `npm ci` exit 0; `check:power` 96 registered, 0 problems; `npm run verify` exit 0, 501 files (1 skipped) and 8,405 tests passed (21 skipped, 3 todo), build green; `knip@5` 41 unused files and the same 2 old unlisted dependencies; the duplicate check found only the three waived `*MultipleModel.ts` stubs and the three canvas-drift test fixtures; `pac org who` and `power.config.json` name VSBCloud_Dev (`be41add6-6f60-ebb0-9c73-2480d6bc615d`); `app push --non-interactive` exit 0, `power.config.json` changed in line endings only. The E2E parity suite was not run (not requested).
+
+**WAIVED: step 5, the local smoke test with `pac code run`**, for the reason in §7 (it needs a signed-in browser). The owner's check on DEV: open a CAPEX contract that has exactly one comment, delete it and press Save; the "Saving comments..." status must stay until the grid has refreshed, and the contract's red dot must be gone when it ends. Also confirm Save still works after an add and an edit.
+- **Rollback, if a check fails:** push `d8cc488` the same way.
+
 ## D165 — Dataverse and network performance programme: one retry layer, integrity guards and request savings, all behind switches (25 Nov 2026; number PROVISIONAL, may be renumbered at merge)
 
 **Status:** implemented on branch `feature/dataverse-network-performance-optimization` (worktree `Project-Management-Energy-WorkDev1-DataverseOptimization`, from `origin/RounakDev1` at `30afece`), committed locally (`6952b4d`, `3da4143`, `755fe7a` and a documentation commit), NOT pushed. NOT product-approved. NOT run on DEV, and no runtime request or latency baseline exists yet (every request count below is estimated from code or asserted in a unit test). `npm run verify`: exit 0 on an idle machine (25 Nov 2026): 96 data sources registered, 0 problems; typecheck, lint, control-label and canvas-identity gates, 491 test files and 8,273 tests pass (15 skipped, 3 todo), build OK.
@@ -9236,3 +9272,28 @@ T-08 (flow outcome message: needs the owner's wording), T-30, T-31, T-33 (need p
 ### 7. Tests
 
 Baseline before the programme: 432 files, 7,512 tests. After: 491 files, 8,273 tests (+59 files, +761 tests). New tests carry ids `UT-CLIENTGONE`, `UT-COSTGUARD`, `UT-STABLEID`, `UT-LLDVOPT`, `UT-OPEXDVOPT`, `UT-CONTRDVOPT`, `UT-REFRESHFAIL`, `UT-ADCLEAN`, `UT-CAPEXPATCH`, `UT-CAPEXSTABLE`, `UT-FINROWS`, `UT-GENFLOW`, `UT-BOOTENV`, `UT-CENSUS`, `UT-GREQ`, `UT-COSTPOLICY`, `UT-COSTSTACK`, `UT-CLIENTPOL` and more (full list: `27`). Existing tests that pinned behaviour which changed on purpose (retry waits, plan-shape errors, default values) were adjusted; each is named in the agents' sections of `27`.
+
+## D166 — Whole-worksheet paste in Add Costs from Table keeps the pasted table's own length (1 Dec 2026) — PROPOSED, not product-approved
+
+**Status:** implemented in the working tree (uncommitted), NOT product-approved, NOT run on DEV. Bug CA-34 in `01-BUGS-FOUND.md`; file 13.
+**Reported by:** the business stakeholders. *Copy a table from Excel into the Add Costs from Table sheet and save. Change one contract in Excel and copy the table again: the table is cut off at the line where the change was made.* Example workbook: `Example Cost Data Load CAPEX & DEVEX 1.xlsx` (workspace root; two accounts of 10 contracts each, 144 months of 1388; its `Sheet1` has contract 6 of account 80000 changed to 8999). The file is a test input: it is not git-ignored and is not committed.
+
+### 1. What the canvas / PCF does (SOURCE DEFECT)
+
+The PCF `vsb_Dev.SpreadSheet` treats a paste with the whole worksheet selected as "replace the sheet with the pasted table" (`CASE_1_CLEAR_UNCHANGED_ROWS_AND_TRIM`, `SpreadSheet.tsx:214-250` in the PCF clone). It works out how many rows were pasted from the rows that DIFFER from the sheet before the paste: `lastChangedRow`, then `slice(0, lastChangedRow + 1)`. A pasted row equal to what the sheet already holds counts as "not pasted". The code app ported that rule unchanged (`SpreadSheet.tsx`, "preserved exactly, including the original's quirks").
+
+Result: pasting a table over its earlier version with ONE contract changed keeps the table only up to that contract. With contract 6 changed the 25-row table became 9 rows; with contract 1 changed, 4 rows. The next Save then deletes the dropped contracts, because a contract removed from the sheet is deleted with its whole cost history (`CANVAS_PARITY_DELETION`, D51).
+
+### 2. What this app does now (DIVERGENCE)
+
+- The paste's own length says how far the table runs. `useTrimmedGridPaste` reports the number of lines the library receives (`pastedLineCount`); the sheet remembers it for the change that paste causes (`PASTE_READING_MS`, 2 s) and keeps `startRow + lines` rows (`wholeSheetKeepRows`, `pasteTrim.ts`). `startRow` is the library's active cell (A1 after "select all").
+- Unchanged: a whole-worksheet paste still REPLACES the sheet (a shorter table removes the rows after it); a paste that changes nothing leaves the sheet alone; a changed row is never dropped; the header stays; cell rules are untouched.
+- A change with no paste behind it (a non-paste edit with the whole sheet selected) keeps the canvas rule.
+- **Twin and switch:** `wholeSheetKeepRowsCanvasParity` is the canvas rule; `WHOLE_SHEET_PASTE_EXTENT` (`pasteTrim.ts`, `true`) is the rollback.
+- **Tests:** UT-ADDCOST-PASTE-010..013 (the real sheet, a real select-all and paste; 010, 011 and 012 failed before the fix: 9 and 4 rows instead of 25) and UT-ADDCOST-PASTE-020..025 (the rules and the hook).
+
+### 3. Questions for the product owner
+
+1. Confirm that a whole-worksheet paste should keep replacing the sheet (rows after the pasted table are removed), as the PCF intended, now that the length is exact.
+2. Should a paste of a table identical to the sheet but SHORTER (nothing changed) still leave the sheet alone, as the PCF does? It does today.
+3. A Save after a short paste deletes the rows that were dropped, with their cost history (D51 safety net). Is a confirmation wanted before such a delete? Not built.

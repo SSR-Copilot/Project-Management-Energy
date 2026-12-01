@@ -281,6 +281,8 @@ earlier decisions D19, D22 and D24 and are waiting on the product owner (D36 §6
 | Whole save is a long timer in the canvas | Phased save as a write plan; still non-transactional |
 | The table opened as a centred 90 % × 90 % pop-up over a scrim, unlike every other form | **Divergence, proposed (not approved), 26 Oct 2026:** opens as the shared right-docked `FormPanel` at about 95 % width (new `grid` preset) over the DEVEX/CAPEX screen, so the grid keeps its room and the panel behaves like the other features. The URL `/costs/add-from-table` stays a deep link. Behaviour, ids and the save logic are unchanged; Cancel still closes without a prompt. Checked in the browser by the user, who found it good; recorded as D62 |
 
+- **Add Costs from Table, pasting a table again no longer cuts it off at the changed row (1 Dec 2026, CA-34, D166, fixed, awaiting approval).** The PCF sheet (and so the canvas) works out how long a whole-worksheet paste is from the rows that differ from the sheet, so pasting a table over its earlier version with one contract changed kept it only up to that contract and dropped every unchanged row after it (the stakeholders' report; a Save then deletes the dropped contracts). The paste's own length, read from the clipboard, now says how far the table runs. A whole-worksheet paste still replaces the sheet, an identical paste still changes nothing, and the canvas rule is kept as `wholeSheetKeepRowsCanvasParity` behind `WHOLE_SHEET_PASTE_EXTENT`. UT-ADDCOST-PASTE-010..013, 020..025.
+
 ### F. Cost — Contracts
 
 | Canvas challenge | Code app |
