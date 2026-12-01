@@ -123,8 +123,13 @@ const useStyles = makeStyles({
     "& input:disabled, & textarea:disabled, & .fui-Dropdown__button:disabled": { color: "#a19f9d" },
     // The canvas error label: plain 11 px red text 4 px in, no Fluent error glyph and no red box.
     "& .fui-Field__validationMessageIcon": { display: "none" },
+    // Bug 15434: the cabling error labels set no `FontWeight` (REGULAR, Grid Operator Screen.pa.yaml:1072-1392); only
+    // `lbl_…_GridVoltage_ErrorMessage` is `FontWeight.Semibold` (:701), so only Grid voltage keeps 600.
     "& .fui-Field__validationMessage": {
-      fontSize: "12px", lineHeight: "16px", color: palette.akzent5, fontWeight: 600, paddingLeft: "4px",
+      fontSize: "12px", lineHeight: "16px", color: palette.akzent5, fontWeight: 400, paddingLeft: "4px",
+    },
+    "& .fui-Field:has([data-testid=\"txt_GridOperator_DisplayProjectBodyRightContent_GridVoltage\"]) .fui-Field__validationMessage": {
+      fontWeight: 600,
     },
     // An invalid box gets no red frame and no rest underline; focus keeps Fluent's blue bar
     // (canvas Grid Connection screenshot, 27 Oct 2026). A disabled box keeps its frame above.

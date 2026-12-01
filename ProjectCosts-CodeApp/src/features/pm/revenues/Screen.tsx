@@ -1426,18 +1426,37 @@ export default function ProjectRevenuesScreen() {
                   </>
                 ) : null}
 
+                {/*
+                  DIVERGENCE (PBI 15439, "Tool-tip at wrong place"): the canvas puts BOTH texts of
+                  `ico_SyncNegativePrice_RightPanelRevenue.Tooltip` (Y:11285-11290, 11421-11426) on the reset arrow. The
+                  first, "Any change of this option will remove the sync …", warns about the TOGGLE, so it now shows above
+                  the toggle while the value is still synced; the arrow keeps the second, "Sync with input from Production
+                  tab.", which is what clicking it does.
+                */}
                 <div className={s.dateRow}>
-                  <Switch
-                    label={REVENUE_FORM_LABEL.considerNegativePrices}
-                    aria-label="tgl_ProjectRevenues_RightPanel_NewEditCost_BodyContent_Consider_Negative_prices"
-                    data-testid="tgl_ProjectRevenues_RightPanel_NewEditCost_BodyContent_Consider_Negative_prices"
-                    disabled={negMode === "disabled"}
-                    checked={form.considerNegativePrices}
-                    onChange={(_, d) => change(touchField(form, { considerNegativePrices: d.checked, negativePriceManualOverride: true }))}
-                  />
+                  {(() => {
+                    const toggle = (
+                      <Switch
+                        label={REVENUE_FORM_LABEL.considerNegativePrices}
+                        aria-label="tgl_ProjectRevenues_RightPanel_NewEditCost_BodyContent_Consider_Negative_prices"
+                        data-testid="tgl_ProjectRevenues_RightPanel_NewEditCost_BodyContent_Consider_Negative_prices"
+                        disabled={negMode === "disabled"}
+                        checked={form.considerNegativePrices}
+                        onChange={(_, d) => change(touchField(form, { considerNegativePrices: d.checked, negativePriceManualOverride: true }))}
+                      />
+                    );
+                    return negMode === "edit" && formNeg && !form.negativePriceManualOverride ? (
+                      // A wrapper, so hovering the caption shows it too (Switch's own props go to its input).
+                      <Tooltip content={SCREEN_LABEL.negativePriceSyncOff} relationship="description" positioning="above-start" withArrow>
+                        <span style={{ display: "inline-flex" }} data-testid="tgl_ProjectRevenues_ConsiderNegativePrices_TooltipTarget">
+                          {toggle}
+                        </span>
+                      </Tooltip>
+                    ) : toggle;
+                  })()}
                   {negMode === "edit" && formNeg ? (
                     <Tooltip
-                      content={form.negativePriceManualOverride ? SCREEN_LABEL.negativePriceSyncOn : SCREEN_LABEL.negativePriceSyncOff}
+                      content={SCREEN_LABEL.negativePriceSyncOn}
                       relationship="description"
                     >
                       <Button

@@ -760,6 +760,12 @@
 .fui-Field .fui-Field__validationMessage { color: #d20532; font-weight: 600; font-size: 12px; padding-left: 0; }
 /* The canvas error labels carry no glyph. */
 .fui-Field .fui-Field__validationMessageIcon { display: none; }
+/* Bug 15434 ("Error messages are bold"): the Production and Finance panels' error labels set no FontWeight in the
+   canvas, so they draw REGULAR (`lbl_ProductionDataWTG_Error_TotalLosses`, Project Production Screen.pa.yaml:3250;
+   all 55 `lbl_*_ErrorMessage` of Project Finance Screen.pa.yaml). The rule above made them 600. (0,3,0) beats it.
+   Production's Seasonality / Negative Prices errors are semibold in the canvas and keep it: they are not Field
+   messages (`cellError` in production/Screen.tsx sets its own weight). */
+.pm-canvas-panel .fui-Field .fui-Field__validationMessage { font-weight: 400; }
 
 /*
  * D110 — the narrow Finance panels as the Canvas lays them out: Edit Equity, VAT-Financing, Decommissioning Costs and

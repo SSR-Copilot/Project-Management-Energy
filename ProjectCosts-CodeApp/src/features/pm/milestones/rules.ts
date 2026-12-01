@@ -1408,7 +1408,10 @@ export function planSaveMilestones(ctx: MilestoneSaveContext): MilestoneSavePlan
 
   // Rule 13, in the canvas order (Y:445-473): the re-priced generators, then a SECOND project
   // patch with `'Plant WTG Cost [EUR]': Sum(colProjectGenerators, 'Generators Cost')`.
-  if (ctx.repricedGenerators) {
+  // Bug 15433: with NO generator types there is nothing to re-price, so no step: the first save of a project (its FID
+  // goes from blank to a date, see `needsPlantCostRecalculation`) no longer ends with "Plant WTG Cost (WTG's: 0), was
+  // recalculated…" and no 0 plant cost is written. The notice ends with the first sentence, as the canvas shows it.
+  if (ctx.repricedGenerators && ctx.repricedGenerators.length > 0) {
     const typeWrites = ctx.repricedGenerators.map((g): PlannedWrite => ({
       op: "update",
       entitySet: ES.generatorTypeInProjects,

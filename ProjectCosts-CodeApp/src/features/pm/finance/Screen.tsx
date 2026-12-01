@@ -278,6 +278,11 @@ const useStyles = makeStyles({
   trancheHeader: {
     display: "flex", alignItems: "center", gap: "10px", height: "42px", boxSizing: "border-box",
     paddingLeft: "5px", paddingRight: "2px",
+    // DIVERGENCE (bug 15440, "Active toggles not aligned"): `trancheList` is inset 15 px on the right (the canvas
+    // gallery is `Parent.Width - 30`, centred), so a tranche's Active pill and chevron sat 15 px left of the card
+    // headers' (VAT-Financing, DSRA/DSRF, Decommissioning). The header alone reaches the card edge again, so all
+    // pills and chevrons line up; the left inset and the tranche body keep the canvas width.
+    marginRight: "-15px",
   },
   // The Semilight shadow as the live canvas draws it — BELOW the header only, five rows fading
   // #DBDBDB → #FEFEFE (sampled 3 Nov 2026); a blurred box-shadow bled onto the top and sides.

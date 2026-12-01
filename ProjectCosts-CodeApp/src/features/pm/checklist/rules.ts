@@ -1686,7 +1686,9 @@ export function stageTerminalToggle(args: {
       targetClusterStateId: args.currentTracking?.clusterStateId ?? null,
       targetClusterStateName: args.currentTracking?.clusterStateName ?? null,
       label: "Activate",
-      description: 'Do you really want to change the project state to "active"',
+      // DIVERGENCE (PBI 15437, "Question mark is missing"): the canvas text (CheckList Y:6180) has no "?", unlike its
+      // sibling "Do you really want to change Cluster State to …?" (Y:6179).
+      description: 'Do you really want to change the project state to "active"?',
     };
   }
   const approval = args.kind === "abandon" ? ACS.abandoned : ACS.inactive;

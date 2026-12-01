@@ -2253,8 +2253,11 @@ export const OPEX_MSG = {
   /** `lbl_OpexCosts_RightPanel_NewEditCost_BodyButtons_Hint.Text` (`:8763`) — verbatim. */
   atLeastOneFigure: "Please fill in at least one commercial figure",
 
-  /** `inf_OpexCost_AlignWithDuration.Content` (`:2215`, `:4666`) — verbatim. */
-  doesNotAlign: "This Cost Contract does not align with Project duration",
+  /**
+   * `inf_OpexCost_AlignWithDuration.Content` (`:2215`, `:4666`). DIVERGENCE (PBI 15448, "Improvement for OPEX Tool-tip"):
+   * sentence case and a full stop; the canvas text is "This Cost Contract does not align with Project duration".
+   */
+  doesNotAlign: "This cost contract does not align with project duration.",
 
   /** `InfoButtonCanvas1.Content` (`:8552`) — verbatim. */
   externalContractHelp:
