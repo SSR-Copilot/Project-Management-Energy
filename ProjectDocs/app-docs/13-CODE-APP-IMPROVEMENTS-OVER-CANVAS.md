@@ -267,6 +267,8 @@ earlier decisions D19, D22 and D24 and are waiting on the product owner (D36 §6
 
 - **Capex panel, six more Canvas parities from test run 2 (5 Nov 2026, D96, fixed, awaiting approval).** An Individual contract's months are checked when Save is clicked, with the Canvas strip texts, instead of silently disabling Save; an unreadable or cleared month box is blank after Recalculate; the Link to Milestone and Distribution Frequency dropdowns carry the Canvas control names (and the identity gate now covers `CostSelect`); a duplicate standard contract is an Information notice and leaves the menu; a standard contract whose payments come out empty is refused; the paid write shows the Canvas spinner texts.
 
+- **Capex Comments panel, no "Required" under an empty Year (1 Dec 2026, CA-32, fixed, awaiting approval).** The code app showed its own red "Required" under Year the moment "Comments to payment date" was chosen, before the user had touched the field, and it never blocked Save. The canvas has no such text (`drp_Draft_Edit_Year_Value`, `:9213-9263`; Save reads blank comment text only, `:10058-10067`). The message is removed; Save is unchanged. UT-CMT-056, UT-CMT-074.
+
 ### E. Cost — Add Cost from Table
 
 | Canvas challenge | Code app |

@@ -161,9 +161,8 @@ const useStyles = makeStyles({
    */
   /*
    * `alignItems: start`, not the grid default `stretch`: each Fluent `Field` is itself a grid of
-   * `auto` rows. When Year shows its "Required" message it is the tallest cell, and stretch then
-   * grew Type and Month to that height, sharing the extra space between their label and control
-   * rows. Their dropdowns sat lower and taller than Year's, so the row looked misaligned (CA-14).
+   * `auto` rows. A taller Year cell (it once carried a "Required" message, CA-14) made stretch
+   * grow Type and Month to that height, so their dropdowns sat lower than Year's. Kept as a guard.
    */
   typeRow: {
     display: "grid", columnGap: "22px", minWidth: 0, alignItems: "start",
@@ -463,8 +462,8 @@ export function CommentsPanel(props: CommentsPanelProps) {
    * SelectedMonth: Blank(), SelectedYear: Blank(), IsRoot: true}`
    * (`CapexScreenCode.txt:8995-9009`). Auto-selecting the contract's first cost row instead —
    * which is what this did — silently bound the comment to a month the user never picked and
-   * never saw, and made `paymentDateComplete` unreachable so the `Required` message could never
-   * fire. Now the Year/Month fields open empty and Save stays refused until both are chosen.
+   * never saw. Now the Year/Month fields open empty, with no "Required" text (CA-32), and Save
+   * reads the comment text only, as the canvas does (D90).
    */
   const changeType = (id: string, commentType: number) => {
     patch(id, { commentType, costId: null });
@@ -499,7 +498,6 @@ export function CommentsPanel(props: CommentsPanelProps) {
     };
   });
   const valid = canSaveComments(drafts, deletedIds);
-  const incomplete = new Set(drafts.filter((d) => d.missingPaymentDate).map((d) => d.id));
 
   const commit = async () => {
     if (!contractId || saving) return;
@@ -649,7 +647,6 @@ export function CommentsPanel(props: CommentsPanelProps) {
                   costOptions={costOptions}
                   selectedYear={selectedYearOf(
                     working.find((c) => c.id === thread.root.id) as Working)}
-                  missingPaymentDate={incomplete.has(thread.root.id)}
                   onChangeText={(t) => patch(thread.root.id, { text: t })}
                   onChangeType={(commentType) => changeType(thread.root.id, commentType)}
                   onChangeYear={(year) => changeYear(thread.root.id, year)}
@@ -669,7 +666,7 @@ export function CommentsPanel(props: CommentsPanelProps) {
                     <DraftCard comment={working.find((c) => c.id === reply.id) as Working}
                       sequenceNumber={0} isRoot={false}
                       canPaymentDate={false} equalDistribution={false} costOptions={[]}
-                      selectedYear={null} missingPaymentDate={false}
+                      selectedYear={null}
                       onChangeText={(t) => patch(reply.id, { text: t })}
                       onChangeType={() => {}} onChangeYear={() => {}} onChangeCost={() => {}}
                       onDelete={() => deleteWorking(reply.id)} />
@@ -835,14 +832,14 @@ function ReadValue({ label, value }: { label: string; value: string }) {
 function DraftCard(props: {
   comment: Working | undefined; sequenceNumber: number; isRoot: boolean; canPaymentDate: boolean;
   equalDistribution: boolean;
-  costOptions: readonly CostOption[]; selectedYear: number | null; missingPaymentDate: boolean;
+  costOptions: readonly CostOption[]; selectedYear: number | null;
   onChangeText: (text: string) => void; onChangeType: (type: number) => void;
   onChangeYear: (year: number) => void;
   onChangeCost: (costId: string | null) => void; onDelete: () => void;
 }) {
   const {
     comment, sequenceNumber, isRoot, canPaymentDate, equalDistribution, costOptions, selectedYear,
-    missingPaymentDate, onChangeText, onChangeType, onChangeYear, onChangeCost, onDelete,
+    onChangeText, onChangeType, onChangeYear, onChangeCost, onDelete,
   } = props;
   const styles = useStyles();
   if (!comment) return null;
@@ -891,9 +888,12 @@ function DraftCard(props: {
           </Field>
           {isPaymentDate ? (
             <>
-              <Field label="Year"
-                validationState={missingPaymentDate ? "error" : "none"}
-                validationMessage={missingPaymentDate ? "Required" : undefined}>
+              {/*
+                * No "Required" text under Year (CA-32). `drp_Draft_Edit_Year_Value` has no validation
+                * label in the canvas, and the canvas Save reads blank comment text only
+                * (`tgl_Root_IsInvalid`, `:10058-10067`), so an empty Year is not an error.
+                */}
+              <Field label="Year">
                 <Dropdown value={selectedYear === null ? "" : String(selectedYear)}
                   aria-label="Year" data-testid={`drp_Draft_Edit_Year_Value-${comment.id}`}
                   selectedOptions={selectedYear === null ? [] : [String(selectedYear)]}

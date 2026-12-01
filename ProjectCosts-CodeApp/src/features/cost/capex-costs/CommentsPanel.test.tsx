@@ -151,16 +151,16 @@ describe("CommentsPanel", () => {
     expect(screen.getAllByText("Type")).toHaveLength(1);
   });
 
-  it("UT-CMT-056 an existing payment-date comment with no cost shows Required but Save is NOT blocked (D90, canvas)", () => {
+  it("UT-CMT-056 an existing payment-date comment with no cost shows no Required text and Save is NOT blocked (D90, CA-32)", () => {
     // The live row e2ec8083-12b0-f111-aaac-7ced8d975a55: type "Comments to payment date",
-    // `vsb_capexcost` NULL. The canvas Save reads blank text only (`:10058-10065`); the "Required" text is display only.
+    // `vsb_capexcost` NULL. The canvas Save reads blank text only (`:10058-10065`) and has no "Required" text on Year.
     data = [comment({ commentType: COMMENT_TYPE.paymentDate, costId: null, text: "New Test" })];
     mount();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Comment" }), {
       target: { value: "New Test edited" },
     });
-    expect(screen.getByText("Required")).toBeTruthy();
+    expect(screen.queryByText("Required")).toBeNull();
     expect(saveButton()).not.toBeDisabled();
   });
 
@@ -324,7 +324,7 @@ describe("CommentsPanel", () => {
     expect(screen.getByText("Comments to payment date : January , 2026")).toBeTruthy();
   });
 
-  it("UT-CMT-074 choosing the payment-date type opens an EMPTY Year and Month, shows Required, and does not block Save (D90)", () => {
+  it("UT-CMT-074 choosing the payment-date type opens an EMPTY Year and Month, shows no Required text, and does not block Save (D90, CA-32)", () => {
     // `drp_Draft_Edit_Type_Value.OnChange` patches `{SelectedMonth: Blank(), SelectedYear:
     // Blank()}` (:8995-9009); only `drp_Draft_Edit_Month_Value.OnChange` resolves a CAPEX Cost
     // row (:9229-9252). Auto-selecting the contract's first cost instead silently bound the
@@ -342,7 +342,9 @@ describe("CommentsPanel", () => {
 
     expect(screen.getByRole("combobox", { name: "Year" }).textContent).toBe("");
     expect(screen.getByRole("combobox", { name: "Month" })).toBeDisabled();
-    expect(screen.getByText("Required")).toBeTruthy();
+    // CA-32: nothing says "Required" under the empty Year, and the Year box carries no error state.
+    expect(screen.queryByText("Required")).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Year" })).not.toHaveAttribute("aria-invalid", "true");
     expect(saveButton()).toBeEnabled();
 
     // The Year list is the contract's own years, newest first (:9097-9105); picking one opens

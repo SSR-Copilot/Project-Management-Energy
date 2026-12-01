@@ -956,7 +956,7 @@ data. Record: **D51** §11.19.
 ### CA-14 · CAPEX Comments panel: the Year dropdown and its "Required" message were out of line with Type and Month (found 28 Oct 2026, fixed 28 Oct 2026, committed `30061f1`, on DEV)
 
 **A code-app defect** (layout). The canvas has no "Required" text here; it is this app's own
-message for an unset payment-date year.
+message for an unset payment-date year. *(The message itself was removed on 1 Dec 2026, CA-32.)*
 - **What happened.** On a "Comments to payment date" comment with no year, the Type, Year and
   Month dropdowns were not on one line. Type and Month sat lower and were taller than Year, and
   "Required" looked detached from its field. The user reported it with a screenshot on 28 Oct.
@@ -1446,6 +1446,25 @@ The sheet query's own `NO_FOCUS_REFETCH` had been added to prevent exactly this,
 
 Pinned by UT-ACIDENT-001…003 (reproduced first: before the fix the grid re-seeded and Save sent no changed rows) and
 UT-QSHARE-001…007.
+
+### CA-32 · CAPEX Comments panel: "Required" appeared under Year as soon as "Comments to payment date" was chosen (found 1 Dec 2026, fixed 1 Dec 2026, uncommitted)
+
+**A code-app defect** (a message the canvas does not have). Reported with a screenshot on 1 Dec 2026: add a comment, set
+Type to "Comments to payment date", and the empty Year dropdown shows a red "Required" at once.
+
+**Cause.**
+- The "Required" text is this app's own (CA-14 already says the canvas has none). `drp_Draft_Edit_Year_Value`
+  (`Capex Costs Screen.pa.yaml:9213-9263`) has no validation label, and the canvas Save reads blank comment text only
+  (`tgl_Root_IsInvalid`, `:10058-10067`).
+- `CommentsPanel.tsx` set the Year field's error state from `paymentDateComplete`, which is false while no month is chosen.
+  Choosing the type blanks Year and Month (as the canvas does), so the error showed before the user had touched Year.
+- The text was also misleading: D90 made Save follow the canvas, so an empty Year never blocked Save (UT-CMT-045).
+
+**Fixed (1 Dec 2026).** The Year `Field` carries no validation state or message. `missingPaymentDate` stays a rule input
+for `canSaveComments`, which ignores it (UT-CMT-045), so Save behaviour is unchanged. The `incomplete` set and the
+`DraftCard` prop that only fed the message are removed.
+Pinned by UT-CMT-056 and UT-CMT-074 (now assert no "Required" text and no `aria-invalid` on Year).
+Not changed: the Year / Month lists, the empty start, Save gating, the `alignItems: start` guard from CA-14.
 
 ---
 
