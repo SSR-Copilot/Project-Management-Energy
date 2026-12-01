@@ -8,7 +8,7 @@
  */
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
   WHOLE_SHEET_PASTE_EXTENT, pastedLineCount, trimTrailingLineBreak, useTrimmedGridPaste, wholeSheetKeepRows,
   wholeSheetKeepRowsCanvasParity,
@@ -34,10 +34,11 @@ const pasteOn = (target: Element, text: string) => {
 };
 
 const told: number[] = [];
+const interactions: string[] = [];
 
 function Grid() {
   const ref = React.useRef<HTMLDivElement>(null);
-  useTrimmedGridPaste(ref, (lines) => { told.push(lines); });
+  useTrimmedGridPaste(ref, (lines) => { told.push(lines); }, () => { interactions.push("interaction"); });
   return (
     <div>
       <div ref={ref}>
@@ -102,6 +103,17 @@ describe("Bug 15333: a pasted Excel row is one row", () => {
       pasteOn(screen.getByTestId("editor"), "typed\r\nmore\r\n");
       pasteOn(screen.getByTestId("outside"), "elsewhere\r\n");
       expect(told).toEqual([]);
+    });
+
+    it("UT-ADDCOST-PASTE-026 the user's next mouse or key press in the grid is reported, a held key and anything outside the grid are not (CA-34)", () => {
+      interactions.length = 0;
+      fireEvent.mouseDown(screen.getByTestId("cell"));
+      fireEvent.keyDown(screen.getByTestId("cell"), { key: "v", ctrlKey: true });
+      expect(interactions).toHaveLength(2);
+      fireEvent.keyDown(screen.getByTestId("cell"), { key: "v", ctrlKey: true, repeat: true });
+      fireEvent.mouseDown(screen.getByTestId("outside"));
+      fireEvent.keyDown(screen.getByTestId("outside"), { key: "a" });
+      expect(interactions).toHaveLength(2);
     });
   });
 });

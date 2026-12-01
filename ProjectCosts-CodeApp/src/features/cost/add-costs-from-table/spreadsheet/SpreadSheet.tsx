@@ -21,7 +21,7 @@ import "./MySpreadsheet.css";
 import DropdownEditor from "./CostPaidBy";
 import YesNoEditor from "./YesNoDropDown";
 import { fromView, toView, viewColumns } from "./viewColumns";
-import { PASTE_READING_MS, useTrimmedGridPaste, wholeSheetKeepRows } from "./pasteTrim";
+import { useTrimmedGridPaste, wholeSheetKeepRows } from "./pasteTrim";
 import {
   DEFAULT_ROW_HEIGHT, columnRuns, columnWindowFor, rowDrawn, rowWindowFor, sameColumnWindow, sameRowWindow,
   type ColumnWindow, type RowWindow,
@@ -467,11 +467,17 @@ export const SpreadSheetComp = React.memo(function SpreadSheetComp({
   const gridRef = React.useRef<HTMLDivElement>(null);
   /*
    * CA-34: how many lines the last paste carried, read when the paste reaches the grid and consumed by the change it causes
-   * (`handleChange`, a render later). The row the library writes the paste from is its active cell (A1 after "select all").
+   * (`handleChange`, after the library has rebuilt the table: seconds for a big one, so there is no time limit). A reading the
+   * library never answered is dropped by the user's next mouse or key press in the grid. The row the library writes the paste
+   * from is its active cell (A1 after "select all").
    */
-  const pasteReadingRef = React.useRef<{ lines: number; at: number } | null>(null);
+  const pasteReadingRef = React.useRef<{ lines: number } | null>(null);
   const activeRowRef = React.useRef(0);
-  useTrimmedGridPaste(gridRef, (lines) => { pasteReadingRef.current = { lines, at: Date.now() }; });
+  useTrimmedGridPaste(
+    gridRef,
+    (lines) => { pasteReadingRef.current = { lines }; },
+    () => { pasteReadingRef.current = null; },
+  );
 
   /*
    * Re-hydrate whenever the caller supplies a genuinely new initial grid (e.g. after load).
@@ -515,12 +521,10 @@ export const SpreadSheetComp = React.memo(function SpreadSheetComp({
 
       const headerRow = data[0] ?? [];
       const wholeSheet = selectedCtorRef.current === "EntireWorksheetSelection";
-      // CA-34: the paste (if any) that caused this change. Taken once, and only while it is fresh.
+      // CA-34: the paste (if any) that caused this change. Taken once.
       const reading = pasteReadingRef.current;
       pasteReadingRef.current = null;
-      const pasted = reading !== null && Date.now() - reading.at <= PASTE_READING_MS
-        ? { lines: reading.lines, startRow: activeRowRef.current }
-        : null;
+      const pasted = reading !== null ? { lines: reading.lines, startRow: activeRowRef.current } : null;
       const normalize = (row: SheetCell[] | undefined): SheetCell[] => {
         if (!row) return headerRow.map(() => ({ value: "" }) as SheetCell);
         return row.map((cell) => (cell !== undefined ? cell : ({ value: "" } as SheetCell)));

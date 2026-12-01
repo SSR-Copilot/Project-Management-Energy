@@ -1519,15 +1519,48 @@ that workbook's `Sheet1`: the same table with contract 6 of account 80000 change
 
 **Fixed (1 Dec 2026), D166.**
 1. `useTrimmedGridPaste` reports the number of lines the library receives (`pastedLineCount`). The sheet takes that reading for the
-   change the paste causes (2 s) and keeps `startRow + lines` rows (`wholeSheetKeepRows`). A changed row is never dropped, the sheet
+   change the paste causes and keeps `startRow + lines` rows (`wholeSheetKeepRows`). The reading has no time limit (a first version
+   dropped it after 2 s, which brought the cut-off back for a big table that the library needs seconds to rebuild, 1 Dec 2026, second
+   pass); the user's next mouse or key press in the grid drops one the library never answered. A changed row is never dropped, the sheet
    never grows, a non-paste edit keeps the canvas rule.
 2. Unchanged on purpose: a whole-worksheet paste still replaces the sheet (a shorter table removes the rows after it), an identical
    paste leaves the sheet alone, the header stays, the cell rules are untouched.
 3. The canvas rule stays as `wholeSheetKeepRowsCanvasParity`; `WHOLE_SHEET_PASTE_EXTENT = false` brings it back.
 
-Pinned by UT-ADDCOST-PASTE-010..013 (the real sheet; 010, 011, 012 failed before the fix) and UT-ADDCOST-PASTE-020..025.
+Pinned by UT-ADDCOST-PASTE-010..015 (the real sheet; 010, 011, 012 failed before the fix, 014 failed against the 2 s window) and
+UT-ADDCOST-PASTE-020..026.
 Needs a look in the running app with the stakeholders' workbook: first paste and Save, then `Sheet1` and Save, and confirm that all
 25 rows stay and only contract 6 changes.
+
+### CA-35 · Add Costs from Table: pasting a table with a wrong entry (for example Apply VAT) copies it only down to the row with the error (found 1 Dec 2026 by the business stakeholders, fixed 1 Dec 2026 with CA-34, uncommitted)
+
+**The same defect as CA-34, reached by a wrong entry instead of a changed number** (`SOURCE DEFECT`, D166). Reported: *copy a table
+from Excel with a missing or wrong input (for example "Apply VAT"); it should copy the whole table and show the validation error;
+instead it only copies down to the line of the validation error.*
+
+**Steps.** Open Add Costs from Table with the table already on the sheet (pasted before, or loaded from a Save), select the whole
+worksheet (the corner cell) and paste the same table with one wrong entry (Apply VAT "Maybe", or a Cost Paid By or Depreciation that
+is not in the list, or a text where a month figure belongs). The sheet ends at that row.
+
+**Cause.**
+- Each cell rule cleans a wrong entry to blank (Cost Paid By DevCo or SPV, Depreciation and Apply VAT Yes or No, months whole
+  figures), and the validation then reports the blank (`validateMissingMetadata`: "Depreciation, ApplyVAT or CostPaidBy missing").
+  Both parts work and are not the cause.
+- The cut-off is the CA-34 rule: the whole-worksheet paste kept the table only down to the last row that DIFFERS from the sheet.
+  The row with the wrong entry is the one row that differs from what the sheet already held, so it was taken for the end of the
+  pasted table and every unchanged row after it was dropped. Wrong entry in contract 6 left 9 rows, in contract 3 left 6, in the first
+  contract left 4; in the last contract nothing was cut, which made it look intermittent.
+- A first paste into a sheet whose later rows differ (an empty or different sheet) is not cut, as for CA-34.
+- It is data-losing: the next Save deletes the dropped contracts with their cost history (`CANVAS_PARITY_DELETION`).
+
+**Fixed (1 Dec 2026).** By the CA-34 fix (D166): the paste's own length, read from the clipboard, decides how many rows stay, so the
+row with the error no longer ends the table. The wrong entry is still cleaned to blank and the validation still reports it, as the
+canvas does. Nothing was added for this bug beyond tests.
+
+Pinned by UT-ADDCOST-PASTE-030..034 (the real sheet and the read-back and validation the screen runs; 030, 031, 032, 033 fail with
+the canvas rule: 9, 6, 4 and 10 rows instead of 25). Needs a look in the running app: paste the stakeholders' table, put "Maybe" in
+Apply VAT of one contract in Excel, paste it again, and confirm that all rows stay, that cell is empty and the validation message
+appears.
 
 ---
 

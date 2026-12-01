@@ -11,7 +11,9 @@
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render } from "@testing-library/react";
-import { SpreadSheetComp, type SheetGrid } from "./SpreadSheet";
+import { SpreadSheetComp, gridToJson, type SheetGrid } from "./SpreadSheet";
+import { outputRowsToSheetRows } from "./adapter";
+import { ADDCOST_MSG, validateMissingMetadata } from "../rules";
 import { FALLBACK_VISIBLE_ROWS, OVERSCAN_ROWS } from "./rowWindow";
 
 const grid = (description: string): SheetGrid => [
@@ -288,13 +290,17 @@ describe("SpreadSheetComp whole-worksheet paste (CA-34)", () => {
     const onDataChange = vi.fn();
     const view = render(<SpreadSheetComp data={data} onDataChange={onDataChange} {...props} />);
     const corner = view.container.querySelector("tr th") as HTMLElement;
-    act(() => { fireEvent.click(corner); }); // the corner cell selects the whole worksheet and activates A1
+    // As a user does: press the corner cell (it selects the whole worksheet and activates A1).
+    act(() => { fireEvent.mouseDown(corner); });
+    act(() => { fireEvent.click(corner); });
     return { ...view, onDataChange };
   };
   const pasteText = (container: HTMLElement, text: string) => {
     const data = new StubDataTransfer();
     data.setData("text/plain", text);
     const target = (container.querySelector(".Spreadsheet__active-cell") ?? container.querySelector("td")) as HTMLElement;
+    // Ctrl+V comes first, then the paste: the key press must not cancel its own paste's reading.
+    act(() => { fireEvent.keyDown(target, { key: "v", ctrlKey: true }); });
     act(() => { target.dispatchEvent(new StubClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true })); });
   };
   const reported = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls.at(-1)?.[0] as SheetGrid;
@@ -341,6 +347,124 @@ describe("SpreadSheetComp whole-worksheet paste (CA-34)", () => {
     expect(after).toHaveLength(13);
     expect(after[8]?.[6]?.value).toBe("8999");
     expect(firstCells(after)).not.toContain("80001");
+  });
+
+  it("UT-ADDCOST-PASTE-014 a big table whose paste takes the sheet many seconds to handle still keeps every row", () => {
+    // A real table (hundreds of rows, ~150 months) takes the library a while to render before it reports the change. The reading
+    // of the paste must not depend on how long that takes: the clock jumps 30 s between the paste and the sheet's reaction.
+    const real = Date.now.bind(Date);
+    let jump = 0;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => real() + jump);
+    const afterOurListener = () => { jump = 30_000; };
+    try {
+      const { container, onDataChange } = mountAndSelectAll(toGrid(tableRows()));
+      document.addEventListener("paste", afterOurListener, true); // registered after the sheet's own capture listener
+      pasteText(container, asClipboard(tableRows({ contract: 6, value: "8999" })));
+      document.removeEventListener("paste", afterOurListener, true);
+      expect(reported(onDataChange)).toHaveLength(25);
+      expect(reported(onDataChange)[8]?.[6]?.value).toBe("8999");
+    } finally {
+      document.removeEventListener("paste", afterOurListener, true);
+      clock.mockRestore();
+    }
+  });
+
+  it("UT-ADDCOST-PASTE-015 a tall table (300 contracts under one account) pasted again with one contract in the middle changed keeps all 300", () => {
+    const tall = (changed?: number): string[][] => {
+      const rows: string[][] = [tableRows()[0] as string[]];
+      rows.push(["80000", "Turbine / PV Supply Agreement", "*Account*", "", "", "", ...months("")]);
+      rows.push(["80000_0", "Turbine / PV Supply Agreement", "", "", "", "", ...months("")]);
+      for (let c = 1; c <= 300; c += 1) rows.push(["", "", String(c), "DevCo", "Yes", "No", c === changed ? "4242" : "1388", "1388", "1388"]);
+      return rows;
+    };
+    const { container, onDataChange } = mountAndSelectAll(toGrid(tall()));
+    expect(reported(onDataChange)).toHaveLength(303);
+    pasteText(container, asClipboard(tall(150)));
+    const after = reported(onDataChange);
+    expect(after).toHaveLength(303);
+    expect(after[152]?.[6]?.value).toBe("4242"); // contract 150 = grid row 152
+    expect(after.at(-1)?.[2]?.value).toBe("300");
+  });
+
+  /*
+   * CA-35 (1 Dec 2026): "copy from Excel with a wrong entry (Apply VAT): it should copy the whole table and show the validation
+   * error; instead it copies only down to the line with the error". The row with the wrong entry is the ONE row that differs
+   * from what the sheet already holds, so the same last-changed-row rule as CA-34 ended the table there. The wrong entry itself
+   * is cleaned to blank, as always, and the validation then reports the missing value.
+   */
+  /** The table with one cell of contract `contract` (of account 80000) overwritten: column 3 Cost Paid By, 4 Depreciation, 5 Apply VAT, 6+ months. */
+  const withEntry = (contract: number, column: number, value: string): string[][] => {
+    const rows = tableRows();
+    const row = rows[2 + contract] as string[]; // header 0, account 1, sub-account 2, contracts from 3
+    row[column] = value;
+    return rows;
+  };
+  const SHEET_LENGTH = 25;
+
+  it("UT-ADDCOST-PASTE-030 a wrong Apply VAT in one contract: the whole table is pasted, the cell is cleared and validation reports it", () => {
+    const { container, onDataChange } = mountAndSelectAll(toGrid(tableRows()));
+    pasteText(container, asClipboard(withEntry(6, 5, "Maybe")));
+    const after = reported(onDataChange);
+    expect(after).toHaveLength(SHEET_LENGTH); // before the fix: 9, the table ended at contract 6
+    expect(after[8]?.[5]?.value).toBe(""); // "Maybe" is not Yes or No: cleared, as the cell rule always did
+    expect(after[9]?.[5]?.value).toBe("No"); // the contracts after it are intact
+    expect(after.at(-1)?.[2]?.value).toBe("10");
+    // The checks the screen runs on the read-back name the row.
+    const sheetRows = outputRowsToSheetRows(gridToJson(after, "2025"), [], []);
+    const missing = validateMissingMetadata(sheetRows);
+    expect(missing.length).toBeGreaterThan(0);
+    expect(missing.every((e) => e.message.endsWith(ADDCOST_MSG.missingMetadata))).toBe(true);
+    // And only that one contract: its three years' rows are the only ones missing a value.
+    expect(sheetRows.filter((r) => r.applyVat === null).every((r) => r.description === "6")).toBe(true);
+  });
+
+  it("UT-ADDCOST-PASTE-031 every kind of wrong entry keeps the whole table: Cost Paid By, Depreciation, Apply VAT, a blank, a text month", () => {
+    const cases: { label: string; column: number; value: string; cleared: string }[] = [
+      { label: "Cost Paid By", column: 3, value: "Somebody", cleared: "" },
+      { label: "Depreciation", column: 4, value: "Maybe", cleared: "" },
+      { label: "Apply VAT", column: 5, value: "Nope", cleared: "" },
+      { label: "Apply VAT left empty", column: 5, value: "", cleared: "" },
+      { label: "a month with text", column: 6, value: "abc", cleared: "" },
+    ];
+    for (const c of cases) {
+      const { container, onDataChange, unmount } = mountAndSelectAll(toGrid(tableRows()));
+      pasteText(container, asClipboard(withEntry(3, c.column, c.value)));
+      const after = reported(onDataChange);
+      expect(after, c.label).toHaveLength(SHEET_LENGTH);
+      expect(after[5]?.[c.column]?.value, c.label).toBe(c.cleared); // contract 3 = grid row 5
+      expect(after.at(-1)?.[2]?.value, c.label).toBe("10");
+      unmount();
+    }
+  });
+
+  it("UT-ADDCOST-PASTE-032 a wrong entry in the FIRST and in the LAST contract keeps the whole table too", () => {
+    const first = mountAndSelectAll(toGrid(tableRows()));
+    pasteText(first.container, asClipboard(withEntry(1, 5, "Maybe")));
+    expect(reported(first.onDataChange)).toHaveLength(SHEET_LENGTH);
+    first.unmount();
+    const last = mountAndSelectAll(toGrid(tableRows()));
+    pasteText(last.container, asClipboard(withEntry(10, 5, "Maybe")));
+    expect(reported(last.onDataChange)).toHaveLength(SHEET_LENGTH);
+  });
+
+  it("UT-ADDCOST-PASTE-033 two wrong entries in different contracts: the whole table, both cells cleared", () => {
+    const rows = withEntry(2, 5, "Maybe");
+    (rows[2 + 7] as string[])[4] = "Perhaps"; // contract 7: Depreciation
+    const { container, onDataChange } = mountAndSelectAll(toGrid(tableRows()));
+    pasteText(container, asClipboard(rows));
+    const after = reported(onDataChange);
+    expect(after).toHaveLength(SHEET_LENGTH);
+    expect(after[4]?.[5]?.value).toBe("");
+    expect(after[9]?.[4]?.value).toBe("");
+  });
+
+  it("UT-ADDCOST-PASTE-034 a wrong entry in a table pasted into a SHORTER sheet (a first paste) keeps every pasted row", () => {
+    const short = toGrid(tableRows().slice(0, 6)); // header, account, sub-account and three contracts already there
+    const { container, onDataChange } = mountAndSelectAll(short);
+    pasteText(container, asClipboard(withEntry(6, 5, "Maybe")));
+    const after = reported(onDataChange);
+    expect(after).toHaveLength(SHEET_LENGTH);
+    expect(after[8]?.[5]?.value).toBe("");
   });
 
   it("UT-ADDCOST-PASTE-013 pasting an identical table changes nothing, and the sheet is not wiped", () => {

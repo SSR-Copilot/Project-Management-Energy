@@ -54,24 +54,39 @@ export function wholeSheetKeepRows(
   return Math.max(canvas, Math.min(args.rowCount, args.pasted.startRow + args.pasted.lines));
 }
 
-/** A paste is read at the capture phase and consumed by the change it causes, a render later; one that never causes one expires. */
-export const PASTE_READING_MS = 2000;
-
 /**
  * The capture-phase `paste` listener that hands react-spreadsheet the trimmed text. The library listens on
  * `document` in the BUBBLE phase, and only while the grid has focus and no cell is being edited; this runs
  * first, on the same condition, stops the original event and re-dispatches it with `trimTrailingLineBreak`'s
  * text. A paste into a cell editor (an input) is the browser's own and is left alone.
  *
- * `onPaste` (CA-34) is told how many lines the library is about to receive, for every paste it will handle.
+ * CA-34: `onPaste` is told how many lines the library is about to receive, for every paste it will handle. The reading is
+ * meant for the change that paste causes; the library reports that change after it has rebuilt the table, which for a big
+ * table takes seconds, so the reading is NOT timed out. `onInteraction` is told of the user's next mouse press or key press
+ * inside the grid (not a key held down), which is when a reading the library never answered (a paste with no active cell)
+ * must be forgotten. A key press comes BEFORE its paste (Ctrl+V), so it never cancels its own paste.
  */
 export function useTrimmedGridPaste(
   gridRef: React.RefObject<HTMLElement | null>,
   onPaste?: (lines: number) => void,
+  onInteraction?: () => void,
 ): void {
   const told = React.useRef(onPaste);
-  told.current = onPaste;
+  const interacted = React.useRef(onInteraction);
+  // The listeners below read the latest callbacks; kept current after each render, not during it.
   React.useEffect(() => {
+    told.current = onPaste;
+    interacted.current = onInteraction;
+  });
+  React.useEffect(() => {
+    const interaction = (event: Event) => {
+      const root = gridRef.current;
+      if (!root || !(event.target instanceof Node) || !root.contains(event.target)) return;
+      if (event instanceof KeyboardEvent && event.repeat) return;
+      interacted.current?.();
+    };
+    document.addEventListener("mousedown", interaction, true);
+    document.addEventListener("keydown", interaction, true);
     const listener = (event: ClipboardEvent) => {
       const root = gridRef.current;
       const target = event.target;
@@ -91,6 +106,10 @@ export function useTrimmedGridPaste(
       target.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
     };
     document.addEventListener("paste", listener, true);
-    return () => document.removeEventListener("paste", listener, true);
+    return () => {
+      document.removeEventListener("paste", listener, true);
+      document.removeEventListener("mousedown", interaction, true);
+      document.removeEventListener("keydown", interaction, true);
+    };
   }, [gridRef]);
 }

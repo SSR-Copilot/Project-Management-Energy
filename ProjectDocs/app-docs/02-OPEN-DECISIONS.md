@@ -9285,7 +9285,7 @@ Baseline before the programme: 432 files, 7,512 tests. After: 491 files, 8,273 t
 ## D166 — Whole-worksheet paste in Add Costs from Table keeps the pasted table's own length (1 Dec 2026) — PROPOSED, not product-approved
 
 **Status:** implemented in the working tree (uncommitted), NOT product-approved, NOT run on DEV. Bug CA-34 in `01-BUGS-FOUND.md`; file 13.
-**Reported by:** the business stakeholders. *Copy a table from Excel into the Add Costs from Table sheet and save. Change one contract in Excel and copy the table again: the table is cut off at the line where the change was made.* Example workbook: `Example Cost Data Load CAPEX & DEVEX 1.xlsx` (workspace root; two accounts of 10 contracts each, 144 months of 1388; its `Sheet1` has contract 6 of account 80000 changed to 8999). The file is a test input: it is not git-ignored and is not committed.
+**Reported by:** the business stakeholders, in two forms of one defect (CA-34 and CA-35). *Copy a table from Excel into the Add Costs from Table sheet and save. Change one contract in Excel and copy the table again: the table is cut off at the line where the change was made.* And: *copy a table with a wrong or missing entry (for example Apply VAT); it should copy the whole table and show the validation error, but it copies only down to the line of the error.* A wrong entry is the one row that differs from the sheet, so the same rule cut the table there; the fix below covers both (UT-ADDCOST-PASTE-030..034). Example workbook: `Example Cost Data Load CAPEX & DEVEX 1.xlsx` (workspace root; two accounts of 10 contracts each, 144 months of 1388; its `Sheet1` has contract 6 of account 80000 changed to 8999). The file is a test input: it is not git-ignored and is committed (`efbb638`).
 
 ### 1. What the canvas / PCF does (SOURCE DEFECT)
 
@@ -9295,11 +9295,11 @@ Result: pasting a table over its earlier version with ONE contract changed keeps
 
 ### 2. What this app does now (DIVERGENCE)
 
-- The paste's own length says how far the table runs. `useTrimmedGridPaste` reports the number of lines the library receives (`pastedLineCount`); the sheet remembers it for the change that paste causes (`PASTE_READING_MS`, 2 s) and keeps `startRow + lines` rows (`wholeSheetKeepRows`, `pasteTrim.ts`). `startRow` is the library's active cell (A1 after "select all").
+- The paste's own length says how far the table runs. `useTrimmedGridPaste` reports the number of lines the library receives (`pastedLineCount`); the sheet remembers it for the change that paste causes and keeps `startRow + lines` rows (`wholeSheetKeepRows`, `pasteTrim.ts`). `startRow` is the library's active cell (A1 after "select all"). The reading has NO time limit (1 Dec 2026, second pass): the library reports the change only after it has rebuilt the table, which takes seconds for a big one, and a first version that dropped the reading after 2 s brought the cut-off back for such tables (UT-ADDCOST-PASTE-014). A reading the library never answers (a paste with no active cell) is dropped by the user's next mouse press or key press in the grid (a held key does not count; Ctrl+V comes before its own paste, so it never cancels it).
 - Unchanged: a whole-worksheet paste still REPLACES the sheet (a shorter table removes the rows after it); a paste that changes nothing leaves the sheet alone; a changed row is never dropped; the header stays; cell rules are untouched.
 - A change with no paste behind it (a non-paste edit with the whole sheet selected) keeps the canvas rule.
 - **Twin and switch:** `wholeSheetKeepRowsCanvasParity` is the canvas rule; `WHOLE_SHEET_PASTE_EXTENT` (`pasteTrim.ts`, `true`) is the rollback.
-- **Tests:** UT-ADDCOST-PASTE-010..013 (the real sheet, a real select-all and paste; 010, 011 and 012 failed before the fix: 9 and 4 rows instead of 25) and UT-ADDCOST-PASTE-020..025 (the rules and the hook).
+- **Tests:** UT-ADDCOST-PASTE-010..015 (the real sheet, a real mouse press on the corner, Ctrl+V and paste; 010, 011 and 012 failed before the fix: 9 and 4 rows instead of 25; 014 is a paste the sheet takes 30 s to answer; 015 is 300 contracts) and UT-ADDCOST-PASTE-020..026 (the rules and the hook).
 
 ### 3. Questions for the product owner
 
