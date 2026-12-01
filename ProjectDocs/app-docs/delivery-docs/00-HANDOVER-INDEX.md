@@ -36,7 +36,8 @@ delivery-docs/
 │    └─ tables.csv                       92 tables: display name, attribute count, audit flag
 └─ decisions/                            the open-decision close-out (moved here on 30 Nov 2026)
      ├─ 17-OPEN-DECISIONS-CLOSEOUT-2026-11-30.md          every open item, tiered
-     └─ 18-HIGH-PRIORITY-DECISIONS-REPORT-2026-11-30.md   the 12 high-priority decisions in full (options, risks, outcome)
+     ├─ 18-HIGH-PRIORITY-DECISIONS-REPORT-2026-11-30.md   the 12 high-priority decisions in full (options, risks, outcome)
+     └─ 19-OPEN-DECISIONS-STATUS-VERIFIED-AGAINST-CODE-2026-11-30.md   which decisions are open and which are closed, checked against the code
 ```
 The long decision log stays where it was, `ProjectDocs/app-docs/02-OPEN-DECISIONS.md`. New delivery documents go in this folder; keep the numbers stable so links do not break.
 

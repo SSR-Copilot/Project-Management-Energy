@@ -267,6 +267,10 @@ earlier decisions D19, D22 and D24 and are waiting on the product owner (D36 §6
 
 - **Capex panel, six more Canvas parities from test run 2 (5 Nov 2026, D96, fixed, awaiting approval).** An Individual contract's months are checked when Save is clicked, with the Canvas strip texts, instead of silently disabling Save; an unreadable or cleared month box is blank after Recalculate; the Link to Milestone and Distribution Frequency dropdowns carry the Canvas control names (and the identity gate now covers `CostSelect`); a duplicate standard contract is an Information notice and leaves the menu; a standard contract whose payments come out empty is refused; the paid write shows the Canvas spinner texts.
 
+- **Capex Comments panel, no "Required" under an empty Year (1 Dec 2026, CA-32, fixed, awaiting approval).** The code app showed its own red "Required" under Year the moment "Comments to payment date" was chosen, before the user had touched the field, and it never blocked Save. The canvas has no such text (`drp_Draft_Edit_Year_Value`, `:9213-9263`; Save reads blank comment text only, `:10058-10067`). The message is removed; Save is unchanged. UT-CMT-056, UT-CMT-074.
+
+- **Capex Comments Save keeps its status until the grid is current (1 Dec 2026, CA-33, fixed, awaiting approval).** The code app ended "Saving comments..." when the grid's re-read of the comments STARTED, so a deleted comment's red dot stayed on the grid for the length of that read. The canvas keeps its spinner through `Select(btn_Capex_Cost_Refresh_Capex_Cost_Code)` (`:10216-10222`); the status now waits for the re-read, as the canvas does. A delete that has landed also leaves the cached threads at once, so the dot goes as soon as the delete returns (an improvement on the canvas, which waits for its full refresh). UT-CMT-GRIDSYNC-001/002/003, UT-CAPEXINV-OPT-107/108.
+
 ### E. Cost — Add Cost from Table
 
 | Canvas challenge | Code app |
@@ -276,6 +280,8 @@ earlier decisions D19, D22 and D24 and are waiting on the product owner (D36 §6
 | Duplicate-contract error can name the wrong account (C-2) | Not reproduced |
 | Whole save is a long timer in the canvas | Phased save as a write plan; still non-transactional |
 | The table opened as a centred 90 % × 90 % pop-up over a scrim, unlike every other form | **Divergence, proposed (not approved), 26 Oct 2026:** opens as the shared right-docked `FormPanel` at about 95 % width (new `grid` preset) over the DEVEX/CAPEX screen, so the grid keeps its room and the panel behaves like the other features. The URL `/costs/add-from-table` stays a deep link. Behaviour, ids and the save logic are unchanged; Cancel still closes without a prompt. Checked in the browser by the user, who found it good; recorded as D62 |
+
+- **Add Costs from Table, pasting a table again no longer cuts it off at the changed row (1 Dec 2026, CA-34, D166, fixed, awaiting approval).** The PCF sheet (and so the canvas) works out how long a whole-worksheet paste is from the rows that differ from the sheet, so pasting a table over its earlier version with one contract changed kept it only up to that contract and dropped every unchanged row after it (the stakeholders' report; a Save then deletes the dropped contracts). The paste's own length, read from the clipboard, now says how far the table runs. A whole-worksheet paste still replaces the sheet, an identical paste still changes nothing, and the canvas rule is kept as `wholeSheetKeepRowsCanvasParity` behind `WHOLE_SHEET_PASTE_EXTENT`. UT-ADDCOST-PASTE-010..013, 020..025.
 
 ### F. Cost — Contracts
 

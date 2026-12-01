@@ -151,16 +151,16 @@ describe("CommentsPanel", () => {
     expect(screen.getAllByText("Type")).toHaveLength(1);
   });
 
-  it("UT-CMT-056 an existing payment-date comment with no cost shows Required but Save is NOT blocked (D90, canvas)", () => {
+  it("UT-CMT-056 an existing payment-date comment with no cost shows no Required text and Save is NOT blocked (D90, CA-32)", () => {
     // The live row e2ec8083-12b0-f111-aaac-7ced8d975a55: type "Comments to payment date",
-    // `vsb_capexcost` NULL. The canvas Save reads blank text only (`:10058-10065`); the "Required" text is display only.
+    // `vsb_capexcost` NULL. The canvas Save reads blank text only (`:10058-10065`) and has no "Required" text on Year.
     data = [comment({ commentType: COMMENT_TYPE.paymentDate, costId: null, text: "New Test" })];
     mount();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Comment" }), {
       target: { value: "New Test edited" },
     });
-    expect(screen.getByText("Required")).toBeTruthy();
+    expect(screen.queryByText("Required")).toBeNull();
     expect(saveButton()).not.toBeDisabled();
   });
 
@@ -240,6 +240,59 @@ describe("CommentsPanel", () => {
     fail(new Error("boom"));
     await waitFor(() => expect(screen.queryByText("Saving comments...")).toBeNull());
     expect(document.querySelector(".fui-Spinner")).toBeNull();
+  });
+
+  it("UT-CMT-GRIDSYNC-001 a delete-only save keeps 'Saving comments...' up until the grid's re-read has landed (CA-33)", async () => {
+    // The canvas keeps its spinner through `Select(btn_Capex_Cost_Refresh_Capex_Cost_Code)` (`:10216-10222`): the status must not
+    // end when the re-read STARTS, or the grid still shows the deleted comment's red dot with nothing saying it is not current.
+    data = [comment({ id: "old-1", text: "To delete" })];
+    let reRead = () => {};
+    invalidate.mockImplementationOnce(() => new Promise<void>((resolve) => { reRead = resolve; }));
+    const onSavingChange = vi.fn();
+    mount({ onSavingChange });
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(removeMutation.mutateAsync).toHaveBeenCalledWith("old-1"));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(1));
+    // Every write has landed and the re-read is running: the status is still up, the controls still greyed.
+    expect(screen.getByText("Saving comments...")).toBeTruthy();
+    expect(onSavingChange).not.toHaveBeenCalledWith(false);
+
+    reRead();
+    await waitFor(() => expect(screen.queryByText("Saving comments...")).toBeNull());
+    expect(onSavingChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("UT-CMT-GRIDSYNC-002 a refused write still waits for the re-read, and still shows the failure (CA-33, CA-18)", async () => {
+    data = [comment({ id: "old-1", text: "To delete" })];
+    removeMutation.mutateAsync = vi.fn(async () => { throw new Error("HTTP 403 Forbidden"); });
+    let reRead = () => {};
+    invalidate.mockImplementationOnce(() => new Promise<void>((resolve) => { reRead = resolve; }));
+    const onSaveError = vi.fn();
+    const onSavingChange = vi.fn();
+    mount({ onSaveError, onSavingChange });
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(onSaveError).toHaveBeenCalledWith(commentsSaveFailed("HTTP 403 Forbidden")));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(1));
+    expect(screen.getByText("Saving comments...")).toBeTruthy();
+    expect(onSavingChange).not.toHaveBeenCalledWith(false);
+
+    reRead();
+    await waitFor(() => expect(onSavingChange).toHaveBeenLastCalledWith(false));
+  });
+
+  it("UT-CMT-GRIDSYNC-003 a re-read that fails does not leave the status up or break the commit (CA-33)", async () => {
+    invalidate.mockImplementationOnce(() => Promise.reject(new Error("re-read failed")));
+    const onSavingChange = vi.fn();
+    mount({ onSavingChange });
+    fireEvent.click(screen.getByRole("button", { name: "Add Comment" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Comment" }), { target: { value: "Added" } });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(onSavingChange).toHaveBeenLastCalledWith(false));
+    expect(screen.queryByText("Saving comments...")).toBeNull();
   });
 
   it("UT-CMT-BUSY-002 while the comments load, an inline spinner with the verbatim text shows", () => {
@@ -324,7 +377,7 @@ describe("CommentsPanel", () => {
     expect(screen.getByText("Comments to payment date : January , 2026")).toBeTruthy();
   });
 
-  it("UT-CMT-074 choosing the payment-date type opens an EMPTY Year and Month, shows Required, and does not block Save (D90)", () => {
+  it("UT-CMT-074 choosing the payment-date type opens an EMPTY Year and Month, shows no Required text, and does not block Save (D90, CA-32)", () => {
     // `drp_Draft_Edit_Type_Value.OnChange` patches `{SelectedMonth: Blank(), SelectedYear:
     // Blank()}` (:8995-9009); only `drp_Draft_Edit_Month_Value.OnChange` resolves a CAPEX Cost
     // row (:9229-9252). Auto-selecting the contract's first cost instead silently bound the
@@ -342,7 +395,9 @@ describe("CommentsPanel", () => {
 
     expect(screen.getByRole("combobox", { name: "Year" }).textContent).toBe("");
     expect(screen.getByRole("combobox", { name: "Month" })).toBeDisabled();
-    expect(screen.getByText("Required")).toBeTruthy();
+    // CA-32: nothing says "Required" under the empty Year, and the Year box carries no error state.
+    expect(screen.queryByText("Required")).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Year" })).not.toHaveAttribute("aria-invalid", "true");
     expect(saveButton()).toBeEnabled();
 
     // The Year list is the contract's own years, newest first (:9097-9105); picking one opens

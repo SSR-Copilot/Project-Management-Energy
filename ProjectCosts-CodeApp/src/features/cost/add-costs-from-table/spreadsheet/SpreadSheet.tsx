@@ -21,7 +21,7 @@ import "./MySpreadsheet.css";
 import DropdownEditor from "./CostPaidBy";
 import YesNoEditor from "./YesNoDropDown";
 import { fromView, toView, viewColumns } from "./viewColumns";
-import { useTrimmedGridPaste } from "./pasteTrim";
+import { PASTE_READING_MS, useTrimmedGridPaste, wholeSheetKeepRows } from "./pasteTrim";
 import {
   DEFAULT_ROW_HEIGHT, columnRuns, columnWindowFor, rowDrawn, rowWindowFor, sameColumnWindow, sameRowWindow,
   type ColumnWindow, type RowWindow,
@@ -465,7 +465,13 @@ export const SpreadSheetComp = React.memo(function SpreadSheetComp({
   const handledTokensRef = React.useRef({ add: addRowToken, del: deleteRowToken, copy: copyTableToken });
   // Bug 15333: an Excel row pasted as one row, not as that row plus an empty one.
   const gridRef = React.useRef<HTMLDivElement>(null);
-  useTrimmedGridPaste(gridRef);
+  /*
+   * CA-34: how many lines the last paste carried, read when the paste reaches the grid and consumed by the change it causes
+   * (`handleChange`, a render later). The row the library writes the paste from is its active cell (A1 after "select all").
+   */
+  const pasteReadingRef = React.useRef<{ lines: number; at: number } | null>(null);
+  const activeRowRef = React.useRef(0);
+  useTrimmedGridPaste(gridRef, (lines) => { pasteReadingRef.current = { lines, at: Date.now() }; });
 
   /*
    * Re-hydrate whenever the caller supplies a genuinely new initial grid (e.g. after load).
@@ -509,6 +515,12 @@ export const SpreadSheetComp = React.memo(function SpreadSheetComp({
 
       const headerRow = data[0] ?? [];
       const wholeSheet = selectedCtorRef.current === "EntireWorksheetSelection";
+      // CA-34: the paste (if any) that caused this change. Taken once, and only while it is fresh.
+      const reading = pasteReadingRef.current;
+      pasteReadingRef.current = null;
+      const pasted = reading !== null && Date.now() - reading.at <= PASTE_READING_MS
+        ? { lines: reading.lines, startRow: activeRowRef.current }
+        : null;
       const normalize = (row: SheetCell[] | undefined): SheetCell[] => {
         if (!row) return headerRow.map(() => ({ value: "" }) as SheetCell);
         return row.map((cell) => (cell !== undefined ? cell : ({ value: "" } as SheetCell)));
@@ -573,7 +585,12 @@ export const SpreadSheetComp = React.memo(function SpreadSheetComp({
         if (lastChangedRow === 0) {
           sanitizedData = data;
         } else {
-          sanitizedData = sanitizedData.slice(0, lastChangedRow + 1);
+          /*
+           * SOURCE DEFECT (CA-34): the PCF kept the table only up to `lastChangedRow`, so pasting a table over its earlier version
+           * with one contract changed dropped every unchanged row after that contract. The paste's own length says how far the
+           * table runs; the canvas rule stays as `wholeSheetKeepRowsCanvasParity` (`WHOLE_SHEET_PASTE_EXTENT`).
+           */
+          sanitizedData = sanitizedData.slice(0, wholeSheetKeepRows({ lastChangedRow, rowCount: sanitizedData.length, pasted }));
           sanitizedData[0] = headerRow;
         }
       }
@@ -841,7 +858,7 @@ export const SpreadSheetComp = React.memo(function SpreadSheetComp({
    * mounted at once, focuses itself, and the browser scrolls it into view as before.
    */
   const [active, setActive] = React.useState<Point | null>(null);
-  const onActivate = React.useCallback((point: Point) => setActive(point), []);
+  const onActivate = React.useCallback((point: Point) => { activeRowRef.current = point.row; setActive(point); }, []);
   const onBlur = React.useCallback(() => setActive(null), []);
 
   const windowContext = React.useMemo(() => ({

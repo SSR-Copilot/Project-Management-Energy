@@ -956,7 +956,7 @@ data. Record: **D51** §11.19.
 ### CA-14 · CAPEX Comments panel: the Year dropdown and its "Required" message were out of line with Type and Month (found 28 Oct 2026, fixed 28 Oct 2026, committed `30061f1`, on DEV)
 
 **A code-app defect** (layout). The canvas has no "Required" text here; it is this app's own
-message for an unset payment-date year.
+message for an unset payment-date year. *(The message itself was removed on 1 Dec 2026, CA-32.)*
 - **What happened.** On a "Comments to payment date" comment with no year, the Type, Year and
   Month dropdowns were not on one line. Type and Month sat lower and were taller than Year, and
   "Required" looked detached from its field. The user reported it with a screenshot on 28 Oct.
@@ -1446,6 +1446,88 @@ The sheet query's own `NO_FOCUS_REFETCH` had been added to prevent exactly this,
 
 Pinned by UT-ACIDENT-001…003 (reproduced first: before the fix the grid re-seeded and Save sent no changed rows) and
 UT-QSHARE-001…007.
+
+### CA-32 · CAPEX Comments panel: "Required" appeared under Year as soon as "Comments to payment date" was chosen (found 1 Dec 2026, fixed 1 Dec 2026, uncommitted)
+
+**A code-app defect** (a message the canvas does not have). Reported with a screenshot on 1 Dec 2026: add a comment, set
+Type to "Comments to payment date", and the empty Year dropdown shows a red "Required" at once.
+
+**Cause.**
+- The "Required" text is this app's own (CA-14 already says the canvas has none). `drp_Draft_Edit_Year_Value`
+  (`Capex Costs Screen.pa.yaml:9213-9263`) has no validation label, and the canvas Save reads blank comment text only
+  (`tgl_Root_IsInvalid`, `:10058-10067`).
+- `CommentsPanel.tsx` set the Year field's error state from `paymentDateComplete`, which is false while no month is chosen.
+  Choosing the type blanks Year and Month (as the canvas does), so the error showed before the user had touched Year.
+- The text was also misleading: D90 made Save follow the canvas, so an empty Year never blocked Save (UT-CMT-045).
+
+**Fixed (1 Dec 2026).** The Year `Field` carries no validation state or message. `missingPaymentDate` stays a rule input
+for `canSaveComments`, which ignores it (UT-CMT-045), so Save behaviour is unchanged. The `incomplete` set and the
+`DraftCard` prop that only fed the message are removed.
+Pinned by UT-CMT-056 and UT-CMT-074 (now assert no "Required" text and no `aria-invalid` on Year).
+Not changed: the Year / Month lists, the empty start, Save gating, the `alignItems: start` guard from CA-14.
+
+### CA-33 · CAPEX Comments: after a Save the grid kept a deleted comment's red dot while the "Saving comments..." status had already ended (found 1 Dec 2026, fixed 1 Dec 2026, uncommitted)
+
+**A code-app defect** (the save status ended before the screen was current). Reported 1 Dec 2026: delete a comment, Save, and the
+DEVEX/CAPEX grid still shows its red dot for a while after the status has gone; the whole Save feels slow.
+
+**Cause.**
+- `CommentsPanel.commit()` ran the writes, then called `writes.invalidate()` and went straight to `finally { setSaving(false) }`.
+  `invalidate()` was `void client.invalidateQueries(...)`: it STARTS the re-read of `["capex-comments"]` (the grid's category query,
+  one `vsb_capexcomments` read per 40 contracts of the open category) and does not wait for it.
+- So the "Saving comments..." status and the greyed controls ended when the re-read began. The grid recomputes its dots from that
+  query's data, so the dot of a comment that was already deleted in Dataverse stayed until the re-read landed, with nothing on
+  screen saying the grid was not current. The delay is the delete round trip, then the re-read round trip, in sequence.
+- The canvas does not do this: its Save runs `Select(btn_Capex_Cost_Refresh_Capex_Cost_Code)` and only then clears the spinner
+  (`Capex Costs Screen.pa.yaml:10216-10222`).
+- Checked and NOT the cause: `loadComments` has no memo (a re-read always asks Dataverse), the dots are recomputed from the query
+  data (`Screen.tsx:446`), and `PcfGrid` repaints on a change of the flags (`PcfGrid.tsx:85-99`). The user's reading of the symptom
+  (status ends early, grid stale) was right; the delay itself is not a defect in the data path, it is two sequential requests.
+
+**Fixed (1 Dec 2026).**
+1. `useCommentWrites().invalidate()` now RETURNS the promise of `invalidateQueries`, and `commit()` awaits it (success and failure
+   paths) before it clears the saving state. The status, the greyed write controls and the grid's own refresh now end together.
+   A failed re-read never throws out of the commit; the grid's own query shows its error state.
+2. `useCommentWrites().remove` drops a deleted row from every cached `["capex-comments", …]` list in `onSuccess` (a resolved
+   `deleteComment` has landed, CA-18), so the red dot goes the moment the delete returns, not when the re-read ends. A list that never
+   held the row keeps its identity; a refused delete changes nothing.
+
+Pinned by UT-CMT-GRIDSYNC-001/002/003 and UT-CAPEXINV-OPT-107/108 (001, 002, 107 and 108 fail on the old code).
+Not changed: the write order, the 4-wide delete overlap (CA-15), the panel closing first (decision 7a), the re-read itself.
+Needs a look in the running app: delete a comment on a contract that has only that one comment, Save, and watch the red dot and the
+status line.
+
+### CA-34 · Add Costs from Table: pasting a table again with one contract changed cuts the table off at the changed row (found 1 Dec 2026 by the business stakeholders, fixed 1 Dec 2026, uncommitted)
+
+**A canvas / PCF defect, reproduced by the port** (`SOURCE DEFECT`, D166). Reported: *copy a table from Excel into the sheet and
+save; change one contract and copy it again; the table is cut off at the line where the change was made.*
+
+**Steps.** Open Add Costs from Table, select the whole worksheet (the corner cell), paste the 25-line table of
+`Example Cost Data Load CAPEX & DEVEX 1.xlsx` (two accounts of 10 contracts), Save. Select the whole worksheet again and paste
+that workbook's `Sheet1`: the same table with contract 6 of account 80000 changed. The sheet ends after contract 6.
+
+**Cause.**
+- `SpreadSheet.tsx` `handleChange`, whole-worksheet branch (a port of the PCF's `CASE_1_CLEAR_UNCHANGED_ROWS_AND_TRIM`). A paste over
+  the whole worksheet is meant to REPLACE the sheet, so the rows after the pasted table are removed.
+- It works out the pasted length from the rows that DIFFER from the sheet before the paste (`lastChangedRow`) and keeps
+  `slice(0, lastChangedRow + 1)`. A pasted row equal to what the sheet already held is taken for "not pasted".
+- So re-pasting a table with one changed contract keeps rows only up to that contract, and every unchanged row after it (the rest
+  of the account and the whole next account) is dropped. Changing contract 1 leaves 4 rows, contract 6 leaves 9, contract 10 or
+  an unrelated table leaves them all, which is why the bug looked intermittent.
+- A first paste is not affected when its last line differs from what the sheet held (an empty or different sheet).
+- It is data-losing, not cosmetic: the next Save deletes the dropped contracts with their cost history (`CANVAS_PARITY_DELETION`).
+
+**Fixed (1 Dec 2026), D166.**
+1. `useTrimmedGridPaste` reports the number of lines the library receives (`pastedLineCount`). The sheet takes that reading for the
+   change the paste causes (2 s) and keeps `startRow + lines` rows (`wholeSheetKeepRows`). A changed row is never dropped, the sheet
+   never grows, a non-paste edit keeps the canvas rule.
+2. Unchanged on purpose: a whole-worksheet paste still replaces the sheet (a shorter table removes the rows after it), an identical
+   paste leaves the sheet alone, the header stays, the cell rules are untouched.
+3. The canvas rule stays as `wholeSheetKeepRowsCanvasParity`; `WHOLE_SHEET_PASTE_EXTENT = false` brings it back.
+
+Pinned by UT-ADDCOST-PASTE-010..013 (the real sheet; 010, 011, 012 failed before the fix) and UT-ADDCOST-PASTE-020..025.
+Needs a look in the running app with the stakeholders' workbook: first paste and Save, then `Sheet1` and Save, and confirm that all
+25 rows stay and only contract 6 changes.
 
 ---
 
