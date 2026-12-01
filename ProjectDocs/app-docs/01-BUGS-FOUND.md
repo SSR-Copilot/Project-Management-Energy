@@ -1562,6 +1562,35 @@ the canvas rule: 9, 6, 4 and 10 rows instead of 25). Needs a look in the running
 Apply VAT of one contract in Excel, paste it again, and confirm that all rows stay, that cell is empty and the validation message
 appears.
 
+### CA-36 · Error messages drawn bold where the canvas draws them regular (bug 15434, second pass; found 1 Dec 2026 by the application-wide audit, fixed 1 Dec 2026, uncommitted)
+
+**A code-app defect** (typography). The 1 Dec fix for bug 15434 (Tanya Amera, `3a829a1`) made the messages regular on the screens she
+touched. An audit of every screen (`ERROR-MESSAGE-WEIGHT-AUDIT-2026-12-01.md`, static: canvas source against the code, 312 canvas error
+labels: 203 regular, 105 Semibold, 4 Bold) found seven places that still drew bold where the canvas label sets no `FontWeight`.
+
+**Cause.** `canvas.css` draws every Fluent `Field` validation message 600 (`.fui-Field .fui-Field__validationMessage`, 0,2,0), so a
+message is regular only where a rule of at least that strength reaches it. Two ways it did not:
+- **Portal.** A `FormPanel` drawer renders outside the page, so a rule on the page body does not reach it (General Data's shareholding
+  and cluster-change panels).
+- **Too weak.** `errorClassName` / `validationMessage.className` carry a single class (0,1,0) and lose to the shared 0,2,0 rule, even when
+  the class names a weight (Checklist's Comment error, Admin Default Checklists, Admin Gates Approvals, Admin Cost's DEVEX drawer).
+
+**Fixed (1 Dec 2026), each with a three-class descendant rule (`& .fui-Field .fui-Field__validationMessage`, regular):**
+1. General Data: both side panels (custom shareholder name and percentage; the eight cluster-change chain-date errors), through a
+   `panelClassName` (`panelMessages`) on the drawer.
+2. Checklist: the change-cluster panel's Comment error (the weight only; its size and spacing are as they rendered).
+3. Admin Default Checklists: the task Description error.
+4. Admin Gates Approvals: the Gate and Check List dropdown errors and the four people pickers.
+5. Admin Cost: the DEVEX drawer's Subaccount, Unit and Cost errors (`devexMessages`); the contract / period drawer stays semibold, as its
+   canvas labels are.
+6. Add Costs from Table: the "N validation error(s):" heading was a `<strong>` (700); the canvas validation text sets no weight. Text unchanged.
+
+Pinned by UT-ERRWEIGHT-001..006 (the source: the rule is on the right class and the panel gets the class) and UT-ERRWEIGHT-007 (the CSS
+Griffel really injects for the DEVEX class); all seven fail on the old code.
+**Not changed (the other direction):** about 35 messages the canvas draws Semibold are regular here (OPEX, Contracts, the Capex month errors,
+Planning's height limitation, General Data's duplicate shareholder), and Tanya's two canvas-identity findings. Needs a look in the running app
+(computed style of each place above): the audit could not render the screens.
+
 ---
 
 ## Verification notes

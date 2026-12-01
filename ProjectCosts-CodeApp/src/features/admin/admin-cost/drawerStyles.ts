@@ -24,6 +24,13 @@ export const useDrawerStyles = makeStyles({
   },
   column: { display: "flex", flexDirection: "column", rowGap: "14px", minWidth: "0" },
   error: { color: palette.Error, fontWeight: tokens.fontWeightSemibold, fontSize: "12px" },
+  /**
+   * Bug 15434 (error messages are bold), the DEVEX panel only. Its Subaccount, Unit and Cost error labels
+   * (`…AddCost_Fields_{Subaccount,Unit,Cost}_ErrorMessage`) set no `FontWeight`, so the canvas draws them regular; the contract /
+   * period panel's labels are Semibold, which `error` above gives. `error` is a single class (0,1,0), so what the DEVEX panel
+   * really drew was `canvas.css`' 600 for Field messages (0,2,0). This three-class rule, on the DEVEX form, wins.
+   */
+  devexMessages: { "& .fui-Field .fui-Field__validationMessage": { fontWeight: tokens.fontWeightRegular } },
   inline: { display: "flex", columnGap: "12px", alignItems: "flex-end", flexWrap: "wrap" },
   /**
    * `chk_…_ApplyVat` / `chk_…_Depreciation` (ACS:10140-10170): one under the other, Depreciation at

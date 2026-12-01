@@ -536,7 +536,9 @@ export default function AddCostsFromTableScreen() {
         ) : null}
         {errors.length > 0 ? (
           <div className="canvas-error" role="alert">
-            <strong>{`${errors.length} validation error(s):`}</strong>
+            {/* Bug 15434 (error messages are bold): the heading was a `<strong>` (700). The canvas sets no FontWeight on its validation text
+                (`cmp_Information_Button_PCF`, only the unique id in each list row is `<b>`), so it is regular. The text is unchanged. */}
+            <div>{`${errors.length} validation error(s):`}</div>
             <ul>
               {errors.map((e) => <li key={`${e.rowKey}-${e.message}`}>{e.message}</li>)}
             </ul>

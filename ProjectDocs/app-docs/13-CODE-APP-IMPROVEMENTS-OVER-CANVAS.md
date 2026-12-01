@@ -1086,6 +1086,12 @@ The user: "scan whole application settings … not same as canvas". Each screen 
 |---|---|---|
 | Cost, Add Costs from Table | The footer status while the sheet saves reads "Saving costs...", the screen's own `locSpinnerInformationText` (`Add Costs from Table.pa.yaml` line 30); the code had borrowed the single-cost panel's "Please wait, saving costs..." (user, 25 Nov 2026). The canvas's first text, "Checking subaccounts validations...", covered its 1 s timer before the save branch ran; the code app validates as the sheet is edited and the Save's own check takes under a millisecond before the first request leaves (WS-E), so there is no checking phase to label and none is shown. The non-blocking footer line itself stays as decided (D58). UT-ADDCOST-NOSPIN-002, UT-ADDCOST-BUSY-001/002 | **reproduced** |
 
+## Error messages drawn regular where the canvas draws them regular, second pass (1 Dec 2026, CA-36, bug 15434) — fixed, awaiting approval
+
+| Screen | Change | Status |
+|---|---|---|
+| General Data (shareholding panel, cluster-change panel), Checklist (change-cluster panel's Comment error), Admin Default Checklists (task Description), Admin Gates Approvals (Gate, Check List, four people pickers), Admin Cost (DEVEX drawer: Subaccount, Unit, Cost), Add Costs from Table (the "N validation error(s):" heading) | These messages were bold (600, or 700 for the heading) where the canvas label sets no `FontWeight`. The shared stylesheet draws every field message 600; the side panels render outside the page, so a rule on the page body did not reach them, and a single-class `errorClassName` loses to the shared rule. Each place now carries a three-class regular rule (`& .fui-Field .fui-Field__validationMessage`) on the container that holds it, and the heading is plain text. The contract / period drawer of Admin Cost keeps its semibold errors, as its canvas labels are Semibold. Found by an application-wide static audit (`ERROR-MESSAGE-WEIGHT-AUDIT-2026-12-01.md`); about 35 messages the canvas draws Semibold are still regular here (OPEX, Contracts, Capex months, Planning height limitation) and are not part of this change. UT-ERRWEIGHT-001..007 | **fixed** (not seen in a browser) |
+
 ## Round: a half hidden by a binary representation error rounds up, as the canvas (25 Nov 2026) — reproduced
 
 | Screen | Change | Status |

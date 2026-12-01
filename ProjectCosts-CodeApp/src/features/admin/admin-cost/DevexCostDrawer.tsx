@@ -91,7 +91,7 @@ export function DevexCostDrawer(props: DevexCostDrawerProps) {
       dirty={isDirty(form, pristine)}
       {...(saving ? { busyLabel: MSG.saving } : {})}
     >
-      <div className={styles.form}>
+      <div className={mergeClasses(styles.form, styles.devexMessages)}>
         {/* `lbl_AdminCost_RightPanel_Form_Fields_AddCost_Fields_Description.Text` — "Description"; MaxLength 30; blue italic (ACS:9861-62). */}
         <TextField skin="plain"
           label="Description"

@@ -292,6 +292,14 @@ const useStyles = makeStyles({
   stickyBand: { position: "sticky", top: 0, zIndex: 2 },
   panelFields: { display: "flex", flexDirection: "column", gap: space.m },
   error: { color: palette.akzent5, fontSize: tokens.fontSizeBase200 },
+  /**
+   * Bug 15434 (error messages are bold), the two side panels. A panel is a `FormPanel` drawer, rendered in a portal OUTSIDE the
+   * page, so the page body's `fontWeight: 400` on `.fui-Field__validationMessage` (`body`, above) never reaches it and the shared
+   * `canvas.css` rule (600) applied. This class sits on the drawer surface (`panelClassName`). Its three-class selector outranks
+   * that rule. The canvas draws these labels regular: the shareholding custom name and percentage (`GeneralData_RightPanel_
+   * ShareholdingEntity_*_ErrorMessage`) and the eight cluster-change chain-date labels set no `FontWeight`.
+   */
+  panelMessages: { "& .fui-Field .fui-Field__validationMessage": { fontWeight: 400 } },
   dateRow: { display: "flex", alignItems: "flex-end", gap: space.xs },
   /** The panel picker fills the row beside its CalendarAdd button. */
   panelDate: { flexGrow: 1, minWidth: 0 },
@@ -1134,6 +1142,7 @@ export default function GeneralDataScreen() {
         open={draft !== null}
         title={GD_LABELS.shareholderPanelTitle}
         width="narrow"
+        panelClassName={s.panelMessages}
         // GD-017: `con_GeneralData_RightPanel_ShareholdingEntity_CommandBar` (A:6226-6253), a PowerCAT CommandBar whose
         // single item is `ItemKey: "closeKey"` (ChromeClose); the id is `<control>-<ItemKey>`. Its DisplayName "Home" is a
         // copy-paste, so the label stays the shared "Close panel".
@@ -1196,6 +1205,7 @@ export default function GeneralDataScreen() {
         title={GD_LABELS.clusterChange}
         // GD-014: `con_ClusterChange_RightPanel Width: =400` (A:6990); "narrow" would be 450.
         width={CLUSTER_PANEL_WIDTH}
+        panelClassName={s.panelMessages}
         closeTestId="ico_ClusterChange_RightPanel_Header_Close"
         closeLabel={GD_LABELS.closeClusterChange}
         // `ico_ClusterChange_RightPanel_Header_Close.Tooltip: ="Close"` (the other panels say "Cancel").

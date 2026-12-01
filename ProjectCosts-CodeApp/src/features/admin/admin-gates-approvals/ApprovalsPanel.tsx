@@ -55,6 +55,12 @@ const useStyles = makeStyles({
     display: "flex", flexDirection: "column", rowGap: 0,
     // Captions: `Text@0.0.51`, `Weight: ='TextCanvas.Weight'.Semibold` (canvas.css draws panel captions 400).
     "& .fui-Field .fui-Field__label": { fontWeight: tokens.fontWeightSemibold },
+    /**
+     * Bug 15434 (error messages are bold): every error label of this panel (`State`, `State_1`, `Approval1/2`, `Approvals`,
+     * `Notifications` `_ErrorMessage`) sets no `FontWeight`, so it is regular. The Gate and Check List dropdown messages and the four
+     * people pickers are Fluent Field messages, which `canvas.css` draws 600 (0,2,0); this rule (0,3,0) wins. `mainError` is a `Text`.
+     */
+    "& .fui-Field .fui-Field__validationMessage": { fontWeight: tokens.fontWeightRegular },
   },
   /** One canvas field container; its fixed `Height` is the block's minimum. */
   block: { display: "flex", flexDirection: "column", boxSizing: "border-box", minWidth: 0 },

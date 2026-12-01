@@ -361,6 +361,10 @@ const useStyles = makeStyles({
   commentBlock: {
     minHeight: "70px", flexShrink: 0,
     "& .fui-Field .fui-Field__label.fui-Field__label": { fontWeight: tokens.fontWeightSemibold },
+    // Bug 15434: `commentErrorSmall` below is a single class (0,1,0) and loses to `canvas.css`' 600 for Field messages (0,2,0), so the
+    // Comment error drew semibold; the canvas label (`Comment_Details_ErrorMessage_1`) sets no FontWeight. This three-class rule wins.
+    // Only the weight moves: the size and spacing stay exactly as rendered today.
+    "& .fui-Field .fui-Field__validationMessage": { fontWeight: tokens.fontWeightRegular },
     "& .fui-Input": { height: "28px", minHeight: "28px" },
   },
   commentErrorSmall: { fontSize: "10.67px", fontWeight: tokens.fontWeightRegular, lineHeight: "16px", marginTop: "5px", paddingLeft: "5px" },

@@ -53,6 +53,11 @@ const useStyles = makeStyles({
      * regular; this rule (0-3-0) restores the canvas weight.
      */
     "& .fui-Field .fui-Field__label": { fontWeight: tokens.fontWeightSemibold },
+    /**
+     * Bug 15434 (error messages are bold): `lbl_Admin_Checklist_Form_Fields_Name_ErrorMessage` sets no `FontWeight`, so it is regular.
+     * `error` below is a single class (0,1,0) and loses to `canvas.css`' 600 for every Field message (0,2,0); this rule (0,3,0) wins.
+     */
+    "& .fui-Field .fui-Field__validationMessage": { fontWeight: tokens.fontWeightRegular },
   },
   /** `con_Admin_Checklist_Form_Fields_Title` / `…_HoldingDescription`: `Height: =74` (L1029, L1130). */
   textBlock: { minHeight: "74px" },
