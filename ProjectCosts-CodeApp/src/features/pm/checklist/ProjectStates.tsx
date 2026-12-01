@@ -226,6 +226,8 @@ const useStyles = makeStyles({
     ":hover .fui-Icon-filled, :hover:active .fui-Icon-filled": { display: "inline", color: "rgb(96, 94, 92)" },
     ":hover .fui-Icon-regular, :hover:active .fui-Icon-regular": { display: "none" },
   },
+  // Bug 15435: the gate's persona list, one line per `Char(13)` as the canvas tooltip draws it.
+  gateTip: { whiteSpace: "pre-line", fontSize: "12px", lineHeight: "16px", maxWidth: "360px", overflowWrap: "anywhere" },
   infoIcon: { color: palette.Warning },
   // The tooltip: a white card, the message in Warning orange at 12 px, no arrow.
   infoTip: {
@@ -323,24 +325,40 @@ export const ProjectStates = memo(function ProjectStates({ steps, onSelect, sele
               aria-describedby={`cmp_CheckList_Project_States-desc-${step.id}`}
               data-testid={`cmp_CheckList_Project_States-${step.id}`}
               aria-pressed={step.selected}
-              title={step.name}
+              // Bug 15435: `title=""` — the card has no tooltip of its own in the canvas (`con_State_Card` is a
+              // GroupContainer); the cluster name shows only over the bar (`but_State.Tooltip`) and the state text
+              // over its label (`lbl_State_Card_Data_SubTitle.Tooltip = Self.Text`). Around the gate icon (its
+              // border, the lines) no tooltip shows.
+              title=""
               disabled={selectDisabled}
               onClick={() => onSelect(step.id)}
             >
               <span className={s.track}>
                 <span className={mergeClasses(s.line, s.lineStart, index === 0 && s.lineHidden)} />
-                <span className={s.bar} style={fill ? { backgroundColor: STATE_FILL[fill] } : undefined}>
+                <span className={s.bar} title={step.name} style={fill ? { backgroundColor: STATE_FILL[fill] } : undefined}>
                   {step.stateLabel === "Completed" ? <CheckmarkFilled aria-hidden /> : null}
                 </span>
                 <span className={mergeClasses(s.line, !step.gate && s.lineEnd, index === steps.length - 1 && s.lineHidden)} />
                 {step.gate ? (
                   <>
-                    <span
-                      title={lines(step.gate.tooltip)}
-                      className={mergeClasses(s.gate, s.preLine, passed ? s.gatePassed : s.gatePending, gateFill === "inProgress" && s.gateInProgress)}
+                    {/* Bug 15435 (DIVERGENCE): the canvas shows `but_State_Card_Gate_Approval.Tooltip` however the mouse
+                        arrives. A native `title` here lost to the card's own `title` when the mouse came in from the top
+                        (the browser keeps the card's tooltip), so the gate uses a Fluent Tooltip, which opens on the
+                        icon's own hover. The card itself carries no name tooltip (see `title=""` on the card). */}
+                    <Tooltip
+                      content={{ children: lines(step.gate.tooltip), className: s.gateTip }}
+                      relationship="description"
+                      positioning="below-start"
+                      visible={step.gate.tooltip ? undefined : false}
                     >
-                      {step.gate.icon === "Mail" ? <MailRegular aria-hidden /> : <PeopleRegular aria-hidden />}
-                    </span>
+                      <span
+                        title=""
+                        data-testid={`cmp_CheckList_Project_States-gate-${step.id}`}
+                        className={mergeClasses(s.gate, s.preLine, passed ? s.gatePassed : s.gatePending, gateFill === "inProgress" && s.gateInProgress)}
+                      >
+                        {step.gate.icon === "Mail" ? <MailRegular aria-hidden /> : <PeopleRegular aria-hidden />}
+                      </span>
+                    </Tooltip>
                     <span className={mergeClasses(s.line, s.lineEnd)} />
                   </>
                 ) : null}
@@ -350,7 +368,7 @@ export const ProjectStates = memo(function ProjectStates({ steps, onSelect, sele
                 <span className={s.titleWhole}>{step.lines.join(": ")}</span>
               </span>
               <span className={mergeClasses(s.state, step.gate !== null && s.stateGate)}>
-                <span>{step.stateLabel}</span>
+                <span title={step.stateLabel || undefined}>{step.stateLabel}</span>
               </span>
               {step.clock ? <span className={s.clock} aria-hidden="true"><ClockAlarmRegular /></span> : null}
             </Button>
