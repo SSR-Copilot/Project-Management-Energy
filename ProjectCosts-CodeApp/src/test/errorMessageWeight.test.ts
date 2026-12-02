@@ -131,4 +131,11 @@ describe("UT-ERRWEIGHT: error messages the canvas draws SEMIBOLD", () => {
     expect(src).toMatch(/mergeClasses\(s\.error,\s*s\.errorSemibold\)[^>]*lbl_ShareholderEntity_Error_GeneralTab/);
     expect(src).toMatch(/<Text className=\{s\.error\} data-testid="lbl_GeneralData_RightPanel_ShareholdingEntity_InpForm_BodyForm_Percentage_ErrorMessage_1">/);
   });
+
+  it("UT-ERRWEIGHT-018 General Data: the duplicate-shareholder error has the canvas label's own colour and size (#BD3133, 10 px)", () => {
+    // `lbl_ShareholderEntity_Error_GeneralTab`: `Color: RGBA(189, 49, 51, 1)`, `Size: 10` (Project General Data Screen.pa.yaml:6330-6341).
+    const block = styleBlock(read("features/pm/general-data/Screen.tsx"), "errorSemibold");
+    expect(block).toMatch(/color:\s*"rgb\(189, 49, 51\)"/);
+    expect(block).toMatch(/fontSize:\s*"10px"/);
+  });
 });
