@@ -61,10 +61,15 @@ Static reading, not a browser: please confirm the items in 3a on DEV with the br
 
 ## 5. Status after the fixes (1 Dec 2026, CA-36)
 
-**3a (bold, canvas regular) is fixed in the working tree, uncommitted:** rows 1 to 6 (General Data both panels; Checklist; Admin Default
-Checklists; Admin Gates Approvals; Admin Cost DEVEX drawer; the Add Costs heading). Each place now has a three-class regular rule on the
-container that holds it, pinned by UT-ERRWEIGHT-001..007. **3b (too light, canvas Semibold) and the two canvas-identity findings are not
-changed.** Please confirm the six places on DEV with the browser's computed style: this audit and the fix are static.
+**Update 2 Dec 2026: 3b (too light, canvas Semibold) is fixed too (CA-37, UT-ERRWEIGHT-010..017):** `CostField` gets an opt-in
+`errorWeight="semibold"` and one `canvas.css` rule; Contracts (11 fields), OPEX (the whole panel), the Capex month errors, Planning's height
+limitation and General Data's duplicate shareholder are semibold, and the labels that are regular in the same screens stay regular. Still
+open: the two canvas-identity findings, and the colour of General Data's duplicate error.
+
+**3a (bold, canvas regular) was fixed on 1 Dec 2026 (CA-36, commit `5951727`, on DEV since 02.12.2026 11:19):** rows 1 to 6 (General Data
+both panels; Checklist; Admin Default Checklists; Admin Gates Approvals; Admin Cost DEVEX drawer; the Add Costs heading). Each place has a
+three-class regular rule on the container that holds it, pinned by UT-ERRWEIGHT-001..007. The two canvas-identity findings are not changed.
+Please confirm the places on DEV with the browser's computed style: this audit and the fixes are static.
 
 ## 6. Options to fix the rest
 

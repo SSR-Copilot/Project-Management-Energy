@@ -1322,7 +1322,9 @@ export default function CapexCostsScreen() {
                           });
                         }} />
                       {monthError
-                        ? <span className="canvas-field-error" role="alert">{monthError}</span>
+                        // Bug 15434: `lbl_…_FirstMonth_ErrorMessage_24…35` (the twelve month boxes) are `FontWeight.Semibold` in the canvas;
+                        // the other Capex errors (Description, Total Costs, dates) are regular and stay so.
+                        ? <span className="canvas-field-error" data-error-weight="semibold" role="alert">{monthError}</span>
                         : null}
                     </div>
                   </div>;

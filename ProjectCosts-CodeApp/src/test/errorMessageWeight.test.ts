@@ -76,3 +76,59 @@ describe("UT-ERRWEIGHT: error messages the canvas draws regular", () => {
     expect(src).toContain("`${errors.length} validation error(s):`");
   });
 });
+
+/*
+ * The other direction (bug 15434, the canvas draws these Semibold, so they must not be regular): `canvas.css` draws the shared error span
+ * regular and one rule turns an opted-in span semibold. The opt-ins are exactly the fields whose canvas `*_ErrorMessage` is Semibold; the
+ * ones that are regular in the canvas must NOT carry it.
+ */
+describe("UT-ERRWEIGHT: error messages the canvas draws SEMIBOLD", () => {
+  const optIns = (src: string) => src.match(/errorWeight="semibold"/g)?.length ?? 0;
+
+  it("UT-ERRWEIGHT-012 canvas.css: the shared span is regular, and an opted-in span is 600 with a stronger selector", () => {
+    const css = read("styles/canvas.css");
+    expect(css).toMatch(/^\.canvas-field-error \{[^}]*font-weight: 400;/m);
+    expect(css).toMatch(/^\.canvas-field-error\[data-error-weight="semibold"\] \{ font-weight: 600; \}/m);
+  });
+
+  it("UT-ERRWEIGHT-013 Contracts: the eleven semibold fields opt in; the closing dates, the note and the DevCo costs stay regular", () => {
+    const src = read("features/cost/contracts/Screen.tsx");
+    // Description (contract, rights), Total Costs overwrite (contract, rights), margin % and fixed, payment target description / date /
+    // total, and the Plan and Actual figures (before and after the closing date).
+    expect(optIns(src)).toBe(11);
+    for (const regular of [/closingDate"\)\}<\/span>/, /title=\{errorFor\("closingDate"\)\}/, /errorFor\("devCoCosts"\)/]) {
+      const line = src.split("\n").find((l) => regular.test(l)) ?? "";
+      expect(line, String(regular)).not.toBe("");
+      expect(line).not.toMatch(/errorWeight|data-error-weight/);
+    }
+    // Notes: its canvas label does not exist; no opt-in right after its error line.
+    expect(src).not.toMatch(/targetErrorFor\("note"\)\}\s*errorWeight/);
+  });
+
+  it("UT-ERRWEIGHT-014 OPEX: every error of the panel is semibold: four fields opt in, and the two Text errors share a semibold class", () => {
+    const src = read("features/cost/periods/OpexScreen.tsx");
+    expect(optIns(src)).toBe(4); // the five numeric boxes (one helper), description, inflation start year, individual threshold
+    expect(styleBlock(src, "error")).toMatch(/fontWeight:\s*tokens\.fontWeightSemibold/);
+    expect(src.match(/<Text className=\{styles\.error\}>/g)?.length).toBe(2); // inflation profile, threshold type
+  });
+
+  it("UT-ERRWEIGHT-015 Capex: only the twelve month errors are semibold; Description, Total Costs and the dates are regular", () => {
+    const src = read("features/cost/capex-costs/Screen.tsx");
+    expect(src.match(/data-error-weight="semibold"/g)?.length).toBe(1); // the one span the twelve month boxes share
+    expect(optIns(src)).toBe(0); // none of the CostField errors (Description, Total Costs, Start / End date)
+  });
+
+  it("UT-ERRWEIGHT-016 Planning: the height limitation error is semibold again, with a selector stronger than the page's blanket 400", () => {
+    const src = read("features/pm/planning/Screen.tsx");
+    expect(styleBlock(src, "heightField"))
+      .toMatch(/"& \.fui-Field \.fui-Field__validationMessage\.fui-Field__validationMessage":\s*\{\s*fontWeight:\s*tokens\.fontWeightSemibold/);
+    expect(styleBlock(src, "page")).toMatch(REGULAR_MESSAGE);
+  });
+
+  it("UT-ERRWEIGHT-017 General Data: the duplicate-shareholder error is semibold; the other panel messages stay regular", () => {
+    const src = read("features/pm/general-data/Screen.tsx");
+    expect(styleBlock(src, "errorSemibold")).toMatch(/fontWeight:\s*tokens\.fontWeightSemibold/);
+    expect(src).toMatch(/mergeClasses\(s\.error,\s*s\.errorSemibold\)[^>]*lbl_ShareholderEntity_Error_GeneralTab/);
+    expect(src).toMatch(/<Text className=\{s\.error\} data-testid="lbl_GeneralData_RightPanel_ShareholdingEntity_InpForm_BodyForm_Percentage_ErrorMessage_1">/);
+  });
+});

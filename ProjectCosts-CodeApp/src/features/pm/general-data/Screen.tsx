@@ -292,6 +292,8 @@ const useStyles = makeStyles({
   stickyBand: { position: "sticky", top: 0, zIndex: 2 },
   panelFields: { display: "flex", flexDirection: "column", gap: space.m },
   error: { color: palette.akzent5, fontSize: tokens.fontSizeBase200 },
+  /** `lbl_ShareholderEntity_Error_GeneralTab` is `FontWeight.Semibold` (`Project General Data Screen.pa.yaml:6327`), unlike the other panel messages. */
+  errorSemibold: { fontWeight: tokens.fontWeightSemibold },
   /**
    * Bug 15434 (error messages are bold), the two side panels. A panel is a `FormPanel` drawer, rendered in a portal OUTSIDE the
    * page, so the page body's `fontWeight: 400` on `.fui-Field__validationMessage` (`body`, above) never reaches it and the shared
@@ -1163,7 +1165,7 @@ export default function GeneralDataScreen() {
             ) : (
               <>
                 {panelErrors.duplicate ? (
-                  <Text className={s.error} data-testid="lbl_ShareholderEntity_Error_GeneralTab">{panelErrors.duplicate}</Text>
+                  <Text className={mergeClasses(s.error, s.errorSemibold)} data-testid="lbl_ShareholderEntity_Error_GeneralTab">{panelErrors.duplicate}</Text>
                 ) : null}
                 {/* SOURCE DEFECT: the canvas AccessibleLabel is "hareholder Entity" (Y:6351); corrected by PO decision. */}
                 {/* canvas-identity-ignore: PO decision 19 Oct (D25) — canvas AccessibleLabel typo "hareholder Entity" corrected */}

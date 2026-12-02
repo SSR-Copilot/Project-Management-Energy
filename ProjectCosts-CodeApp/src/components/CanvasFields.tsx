@@ -163,12 +163,18 @@ const useStyles = makeStyles({
  * `Y: =8`, i.e. beside the caption, not under the box. Same for the contract panel's
  * `Comment  0/255`.
  */
-export function CostField({ label, name, required, value, onChange, onBlur, type = "text", inputMode, disabled = false, error, maxLength, placeholder, counter, standard, labelTitle, errorTitle, children }: {
+export function CostField({ label, name, required, value, onChange, onBlur, type = "text", inputMode, disabled = false, error, maxLength, placeholder, counter, standard, labelTitle, errorTitle, errorWeight, children }: {
   label: string;
   /** Hover text of the caption (canvas `Tooltip: =Self.Text` on the label). Omitted: no hover. */
   labelTitle?: string;
   /** Hover text of the error line (canvas `Tooltip: =Self.Text` on the `*_ErrorMessage` label). */
   errorTitle?: string;
+  /**
+   * The error line's weight. Omitted: regular, which is what a canvas `*_ErrorMessage` label with no `FontWeight` draws. `"semibold"`
+   * is for a field whose canvas label sets `FontWeight.Semibold` (Contracts, OPEX, Capex months): the span carries
+   * `data-error-weight` and one `canvas.css` rule (`.canvas-field-error[data-error-weight="semibold"]`) draws it 600 (bug 15434).
+   */
+  errorWeight?: "semibold";
   /**
    * The original canvas control's own name (`txt_Screen_Panel_Field_1`), when known — Tosca's
    * prior scans of the canvas app identify a field by this name, not by its caption.
@@ -211,7 +217,7 @@ export function CostField({ label, name, required, value, onChange, onBlur, type
     <span data-required={required} data-counter={counter ? true : undefined} title={labelTitle}>{label}
       {counter ? <em className="canvas-field-counter">{counter}</em> : null}</span>
     {children ?? <input className={standardClass(standard)} data-standard={standardAttr(standard)} type={type} inputMode={inputMode} value={value ?? ""} aria-label={name ?? label} data-testid={name} aria-invalid={error ? true : undefined} onChange={e => onChange?.(e.target.value)} onBlur={onBlur} disabled={disabled} maxLength={maxLength} placeholder={placeholder} min={type === "number" ? 0 : undefined} step={type === "number" ? "any" : undefined} />}
-    {error ? <span className="canvas-field-error" role="alert" title={errorTitle}>{error}</span> : null}
+    {error ? <span className="canvas-field-error" data-error-weight={errorWeight} role="alert" title={errorTitle}>{error}</span> : null}
   </label>;
 }
 

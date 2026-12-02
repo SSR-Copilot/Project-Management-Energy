@@ -1092,6 +1092,12 @@ The user: "scan whole application settings … not same as canvas". Each screen 
 |---|---|---|
 | General Data (shareholding panel, cluster-change panel), Checklist (change-cluster panel's Comment error), Admin Default Checklists (task Description), Admin Gates Approvals (Gate, Check List, four people pickers), Admin Cost (DEVEX drawer: Subaccount, Unit, Cost), Add Costs from Table (the "N validation error(s):" heading) | These messages were bold (600, or 700 for the heading) where the canvas label sets no `FontWeight`. The shared stylesheet draws every field message 600; the side panels render outside the page, so a rule on the page body did not reach them, and a single-class `errorClassName` loses to the shared rule. Each place now carries a three-class regular rule (`& .fui-Field .fui-Field__validationMessage`) on the container that holds it, and the heading is plain text. The contract / period drawer of Admin Cost keeps its semibold errors, as its canvas labels are Semibold. Found by an application-wide static audit (`ERROR-MESSAGE-WEIGHT-AUDIT-2026-12-01.md`); about 35 messages the canvas draws Semibold are still regular here (OPEX, Contracts, Capex months, Planning height limitation) and are not part of this change. UT-ERRWEIGHT-001..007 | **fixed** (not seen in a browser) |
 
+## Error messages drawn Semibold where the canvas draws them Semibold (2 Dec 2026, CA-37, bug 15434, the other direction) — fixed, awaiting approval
+
+| Screen | Change | Status |
+|---|---|---|
+| Contracts (11 fields), OPEX (the whole panel), Capex (the twelve month errors), Planning (height limitation), General Data (duplicate shareholder) | About 35 error messages whose canvas `*_ErrorMessage` label is `FontWeight.Semibold` were drawn regular, because the shared field error span is 400 for every caller. `CostField` has an opt-in `errorWeight="semibold"` and one `canvas.css` rule draws an opted-in error 600; each field opts in exactly where its canvas label is Semibold, so the labels that are regular in the same screens (Contracts closing dates, Capex Description / Total Costs / dates, Notes) stay regular. OPEX's two `Text` errors share a semibold class; Planning's height limitation and General Data's duplicate error have their own rule. UT-ERRWEIGHT-010..017 | **fixed** (not seen in a browser) |
+
 ## Round: a half hidden by a binary representation error rounds up, as the canvas (25 Nov 2026) — reproduced
 
 | Screen | Change | Status |

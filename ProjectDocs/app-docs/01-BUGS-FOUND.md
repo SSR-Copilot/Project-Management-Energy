@@ -1589,7 +1589,34 @@ Pinned by UT-ERRWEIGHT-001..006 (the source: the rule is on the right class and 
 Griffel really injects for the DEVEX class); all seven fail on the old code.
 **Not changed (the other direction):** about 35 messages the canvas draws Semibold are regular here (OPEX, Contracts, the Capex month errors,
 Planning's height limitation, General Data's duplicate shareholder), and Tanya's two canvas-identity findings. Needs a look in the running app
-(computed style of each place above): the audit could not render the screens.
+(computed style of each place above): the audit could not render the screens. *(The semibold half was fixed afterwards: CA-37.)*
+
+### CA-37 · Error messages drawn regular where the canvas draws them Semibold (bug 15434, the other direction; found 1 Dec 2026 by the application-wide audit, fixed 2 Dec 2026, uncommitted)
+
+**A code-app defect** (typography, the opposite of CA-36). The audit found about 35 messages whose canvas `*_ErrorMessage` label sets
+`FontWeight.Semibold` but which the code drew regular (400). In the canvas the labels are measured from the YAML (Contracts 14 of 16,
+OPEX 11 of 11, Capex 12 of 24, Planning 1 of 4, General Data 1 of 23).
+
+**Cause.** The Cost screens draw their field errors with the shared `CostField` / `CostSelect` span, `.canvas-field-error`, which
+`canvas.css` makes 400 for every caller; only Land Lease had added its own semibold rule. A rule per screen would have been wrong, because
+inside one screen some canvas labels are regular (the Contracts closing dates, the three Capex errors of Description, Total Costs and dates).
+Planning's height limitation lost to the page's blanket 400 (CA-36 side effect, the one semibold label of that screen).
+
+**Fixed (2 Dec 2026), field by field.**
+- `CostField` has an opt-in `errorWeight="semibold"`: the error span carries `data-error-weight` and ONE `canvas.css` rule
+  (`.canvas-field-error[data-error-weight="semibold"] { font-weight: 600 }`, 0,2,0) draws it 600. Everything else stays 400.
+- **Contracts** (11 fields): Description (contract and rights), Total Costs overwrite (contract and rights), Margin % and fixed, the three
+  payment-target fields (description, payment date, total) and the Plan / Actual figures before and after the closing date. The two
+  closing-date errors, the Notes field and the DevCo costs line stay regular (the canvas label is regular, or there is none).
+- **OPEX** (all of the panel): the five numeric boxes, Description, Inflation start year, Individual threshold, and the two `Text`
+  errors (inflation profile, threshold type) through their shared class.
+- **Capex**: the twelve month-box errors only (one raw span, `data-error-weight`).
+- **Planning**: the height limitation error, with a (0,4,0) rule on its wrapper.
+- **General Data**: the duplicate-shareholder error (`lbl_ShareholderEntity_Error_GeneralTab`).
+
+Pinned by UT-ERRWEIGHT-010..017. **Not changed:** the colour of the General Data duplicate error (the canvas uses RGBA(189,49,51), this app
+`akzent5`), the OPEX and Land Lease StartDate errors the code never renders (O-12, LL-D6), Tanya's two canvas-identity findings. Needs a look
+in the running app: the computed weight of each field above (600), and of the regular ones that must stay 400.
 
 ---
 

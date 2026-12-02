@@ -163,6 +163,10 @@ const useStyles = makeStyles({
     width: "100%", maxWidth: "380px", minHeight: "86px", boxSizing: "border-box",
     // 8 px further below the toggle, the box 2 px closer to its caption.
     marginTop: "8px",
+    // Bug 15434: `lbl_HeightLimit_ErrorMsg_ProjectPlanning` is `FontWeight.Semibold` (`Project Planning Screen.pa.yaml:1357`), the one
+    // semibold label of this screen. The page's blanket 400 for Field messages (`page`, 0,3,0) reached it; the doubled class makes
+    // this rule (0,4,0), so it wins whatever order the two are injected in.
+    "& .fui-Field .fui-Field__validationMessage.fui-Field__validationMessage": { fontWeight: tokens.fontWeightSemibold },
     "& .fui-Field .fui-Field__label.fui-Field__label": {
       fontWeight: tokens.fontWeightRegular, fontSize: "15px", position: "relative", color: "#323130",
       marginBottom: "-2px",

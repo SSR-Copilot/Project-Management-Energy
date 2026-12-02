@@ -1015,6 +1015,7 @@ function ContractsScreenBody() {
               labelTitle={MSG.description}
               value={form.description}
               error={errorFor("description")}
+              errorWeight="semibold"
               // `txt_…_Description.OnChange` sets `locContractDevCoCostsDirty: true` (`:4014`), which Save needs.
               onChange={(v) => { updateForm({ description: v }); setRecalculated(true); }}
               onBlur={() => touch("description")}
@@ -1103,6 +1104,7 @@ function ContractsScreenBody() {
                 required
                 value={form.totalCostsOverwrite}
                 error={errorFor("totalCostsOverwrite")}
+                errorWeight="semibold"
                 onChange={(v) => updateForm({ totalCostsOverwrite: v }, true)}
                 onBlur={() => touch("totalCostsOverwrite")}
               />
@@ -1160,6 +1162,7 @@ function ContractsScreenBody() {
                     standard={marginIsStandard(form)}
                     value={form.marginPercentage}
                     error={errorFor("marginPercentage")}
+                    errorWeight="semibold"
                     onChange={(v) => updateForm(
                       { marginPercentage: v, isMarginStandardAssumption: false }, true,
                       ["marginPercentage"],
@@ -1178,6 +1181,7 @@ function ContractsScreenBody() {
                     standard={marginIsStandard(form)}
                     value={form.marginFixedValue}
                     error={errorFor("marginFixedValue")}
+                    errorWeight="semibold"
                     onChange={(v) => updateForm(
                       { marginFixedValue: v, isMarginStandardAssumption: false }, true,
                       ["marginFixedValue"],
@@ -1272,6 +1276,7 @@ function ContractsScreenBody() {
           required
           value={form.description}
           error={errorFor("description")}
+          errorWeight="semibold"
           onChange={(v) => updateForm({ description: v })}
           onBlur={() => touch("description")}
         />
@@ -1307,6 +1312,7 @@ function ContractsScreenBody() {
           required
           value={form.totalCostsOverwrite}
           error={errorFor("totalCostsOverwrite")}
+          errorWeight="semibold"
           onChange={(v) => updateForm({
             totalCostsOverwrite: v,
             totalCostsType: TOTAL_COSTS_TYPE.Overwrite,
@@ -1347,6 +1353,7 @@ function ContractsScreenBody() {
           maxLength={PAYMENT_TARGET_DESCRIPTION_MAX_LENGTH}
           value={targetForm.description}
           error={targetErrorFor("description")}
+          errorWeight="semibold"
           onChange={(v) => updateTargetForm({ description: v })}
           onBlur={() => touch("description")}
         />
@@ -1363,6 +1370,7 @@ function ContractsScreenBody() {
           placeholder={MSG.paymentDatePlaceholder}
           value={targetForm.paymentDate}
           error={targetErrorFor("paymentDate")}
+          errorWeight="semibold"
           onChange={(v) => updateTargetForm({ paymentDate: v })}
           onBlur={() => touch("paymentDate")}
         />
@@ -1373,6 +1381,7 @@ function ContractsScreenBody() {
           required
           value={targetForm.totalCostsContract}
           error={targetErrorFor("totalCostsContract")}
+          errorWeight="semibold"
           onChange={(v) => updateTargetForm({ totalCostsContract: v })}
           onBlur={() => touch("totalCostsContract")}
         />
@@ -1508,7 +1517,7 @@ function ClosingHalf(props: {
         // The Plan figure is what Recalculate writes, so it is read-only: the canvas Plan box is `DisplayMode.View` too
         // (`:4436`), the same as here. Only the Total Costs "Calculated" box differs (D120 §9).
         <CostField label={MSG.plan} labelTitle={MSG.plan} name={props.planName} required disabled
-          value={props.planValue} error={props.planError} />
+          value={props.planValue} error={props.planError} errorWeight="semibold" />
       ) : (
         <CostField
           label={MSG.actual}
@@ -1517,6 +1526,7 @@ function ClosingHalf(props: {
           required
           value={props.actualValue}
           error={props.actualError}
+          errorWeight="semibold"
           onChange={props.onActual}
           onBlur={props.onActualBlur}
         />

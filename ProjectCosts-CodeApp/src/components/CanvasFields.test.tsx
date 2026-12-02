@@ -121,4 +121,19 @@ describe("CostField", () => {
       .toHaveTextContent("Value must be between 1 and 500,000,000.");
     expect(screen.getByRole("textbox")).toHaveAttribute("aria-invalid", "true");
   });
+
+  it("UT-ERRWEIGHT-010 an error is regular unless the field opts in to semibold (bug 15434)", () => {
+    // The canvas `*_ErrorMessage` label with no FontWeight: no weight marker, so `.canvas-field-error` (400) applies.
+    const regular = mount(<CostField label="Closing date" value="" error="Required." onChange={vi.fn()} />);
+    expect(regular.container.querySelector(".canvas-field-error")).not.toHaveAttribute("data-error-weight");
+    regular.unmount();
+    // A label that sets `FontWeight.Semibold` (Contracts, OPEX): the span carries the marker the stylesheet turns into 600.
+    mount(<CostField label="Description" value="" error="Required." errorWeight="semibold" onChange={vi.fn()} />);
+    expect(document.querySelector(".canvas-field-error")).toHaveAttribute("data-error-weight", "semibold");
+  });
+
+  it("UT-ERRWEIGHT-011 no error, no span, whatever the weight option says", () => {
+    mount(<CostField label="Description" value="x" errorWeight="semibold" onChange={vi.fn()} />);
+    expect(document.querySelector(".canvas-field-error")).toBeNull();
+  });
 });

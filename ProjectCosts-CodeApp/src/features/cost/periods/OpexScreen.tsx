@@ -493,7 +493,9 @@ const useStyles = makeStyles({
     // 11 pt Open Sans on the canvas measures ~7 % wider than 11 pt here (16 Nov 2026).
     fontWeight: tokens.fontWeightRegular, fontSize: "15.75px", color: palette.black,
   },
-  error: { color: palette.Error, fontSize: tokens.fontSizeBase200 },
+  // Bug 15434: the two `Text` errors that use it (inflation profile, threshold type: `…InflationProfile_ErrorMessage`,
+  // `…ProcentOfRevenues_ErrorMessage_1`) are `FontWeight.Semibold` labels in the canvas, like every error of this panel.
+  error: { color: palette.Error, fontSize: tokens.fontSizeBase200, fontWeight: tokens.fontWeightSemibold },
 
   radioGroup: { display: "flex", flexDirection: "column" },
   // `rdg_…_Threshold` - a modern `Radio@0.0.25`: 14 px options, 32 px apart.
@@ -1819,6 +1821,7 @@ function OpexPanel({
       value={form[field]}
       disabled={disabled(modes[field])}
       error={errorFor(field)}
+      errorWeight="semibold"
       onChange={(v) => onChange(
         // `txt_EuroPerMwh.OnChange` (`:6687`): `If(IsBlank(Self.Value), Reset(togl_Threshold);
         // Reset(rdg_Threshold); Reset(txt_Threshold_Individual))` (FT-BR-OPEX-066, run 3).
@@ -1872,6 +1875,7 @@ function OpexPanel({
             value={form.description}
             disabled={disabled(modes.description)}
             error={errorFor("description")}
+            errorWeight="semibold"
             // `lbl_…_Description_ErrorMessage.Tooltip: =Self.Text` (`:5589`).
             errorTitle={errorFor("description")}
             onChange={(v) => onChange({ description: v })}
@@ -2086,6 +2090,7 @@ function OpexPanel({
                 // No `MaxLength` on the canvas box (the only one on the screen is Description):
                 // "20255" is typed and answered by the YYYY message (FT-BR-OPEX-062, run 3).
                 error={errorFor("inflationStartYear")}
+                errorWeight="semibold"
                 onChange={(v) => onChange({ inflationStartYear: v })}
               />
 
@@ -2215,6 +2220,7 @@ function OpexPanel({
                       value={form.thresholdIndividual}
                       disabled={disabled(modes.thresholdIndividual)}
                       error={errorFor("thresholdIndividual")}
+                      errorWeight="semibold"
                       onChange={(v) => onChange({ thresholdIndividual: v })}
                     />
                   ) : null}
