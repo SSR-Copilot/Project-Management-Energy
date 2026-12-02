@@ -291,9 +291,16 @@ const useStyles = makeStyles({
   /** `con_…_Body_General_Content_Label` is outside the scrolling body: it stays put. */
   stickyBand: { position: "sticky", top: 0, zIndex: 2 },
   panelFields: { display: "flex", flexDirection: "column", gap: space.m },
+  /** The Shareholder Entity dropdown with its duplicate message directly under it (no gap between them). */
+  entityBlock: { display: "flex", flexDirection: "column" },
   error: { color: palette.akzent5, fontSize: tokens.fontSizeBase200 },
-  /** `lbl_ShareholderEntity_Error_GeneralTab` is `FontWeight.Semibold` (`Project General Data Screen.pa.yaml:6327`), unlike the other panel messages. */
-  errorSemibold: { fontWeight: tokens.fontWeightSemibold },
+  /**
+   * `lbl_ShareholderEntity_Error_GeneralTab` (`Project General Data Screen.pa.yaml:6327-6342`) is a `ModernText` with its own
+   * look, unlike the other panel messages: `Color: RGBA(189, 49, 51, 1)` (#BD3133, not `akzent5`), `FontWeight.Semibold`,
+   * `Size: 10` (a `ModernText` Size is px, `pmLayout.ts`), `Height: 22`, no padding. Colour and size were the shared `error`
+   * (#D20532, 12 px) until 2 Dec 2026.
+   */
+  errorSemibold: { fontWeight: tokens.fontWeightSemibold, color: "rgb(189, 49, 51)", fontSize: "10px", lineHeight: "22px" },
   /**
    * Bug 15434 (error messages are bold), the two side panels. A panel is a `FormPanel` drawer, rendered in a portal OUTSIDE the
    * page, so the page body's `fontWeight: 400` on `.fui-Field__validationMessage` (`body`, above) never reaches it and the shared
@@ -1164,20 +1171,27 @@ export default function GeneralDataScreen() {
               </Text>
             ) : (
               <>
-                {panelErrors.duplicate ? (
-                  <Text className={mergeClasses(s.error, s.errorSemibold)} data-testid="lbl_ShareholderEntity_Error_GeneralTab">{panelErrors.duplicate}</Text>
-                ) : null}
-                {/* SOURCE DEFECT: the canvas AccessibleLabel is "hareholder Entity" (Y:6351); corrected by PO decision. */}
-                {/* canvas-identity-ignore: PO decision 19 Oct (D25) — canvas AccessibleLabel typo "hareholder Entity" corrected */}
-                <ChoiceField
-                  label={GD_LABELS.shareholderEntity} required
-                  ariaLabel={GD_LABELS.shareholderEntity}
-                  testId="drp_GeneralData_RightPanel_ShareholdingEntity_InpForm_BodyForm_EntityName"
-                  disabled={false}
-                  value={draft.entityTypeValue === null ? "" : String(draft.entityTypeValue)}
-                  options={SHAREHOLDER_ENTITY_TYPE_LABEL.map(([v, l]) => ({ value: String(v), label: l }))}
-                  onSelect={(v) => setDraft({ ...draft, entityTypeValue: v ? Number(v) : null, dirty: true })}
-                />
+                {/*
+                  `lbl_ShareholderEntity_Error_GeneralTab` (X 20, Y 60, :6346-6347) sits directly UNDER the Shareholder Entity
+                  dropdown (canvas screenshot, 2 Dec 2026); it was drawn above the field. One block, so the panel's field gap
+                  does not come between the dropdown and its message.
+                */}
+                <div className={s.entityBlock}>
+                  {/* SOURCE DEFECT: the canvas AccessibleLabel is "hareholder Entity" (Y:6351); corrected by PO decision. */}
+                  {/* canvas-identity-ignore: PO decision 19 Oct (D25) — canvas AccessibleLabel typo "hareholder Entity" corrected */}
+                  <ChoiceField
+                    label={GD_LABELS.shareholderEntity} required
+                    ariaLabel={GD_LABELS.shareholderEntity}
+                    testId="drp_GeneralData_RightPanel_ShareholdingEntity_InpForm_BodyForm_EntityName"
+                    disabled={false}
+                    value={draft.entityTypeValue === null ? "" : String(draft.entityTypeValue)}
+                    options={SHAREHOLDER_ENTITY_TYPE_LABEL.map(([v, l]) => ({ value: String(v), label: l }))}
+                    onSelect={(v) => setDraft({ ...draft, entityTypeValue: v ? Number(v) : null, dirty: true })}
+                  />
+                  {panelErrors.duplicate ? (
+                    <Text className={mergeClasses(s.error, s.errorSemibold)} data-testid="lbl_ShareholderEntity_Error_GeneralTab">{panelErrors.duplicate}</Text>
+                  ) : null}
+                </div>
                 {isThirdParty(draft.entityTypeValue) ? (
                   <TextField
                     label={GD_LABELS.customShareholderEntity} required value={draft.customName}
