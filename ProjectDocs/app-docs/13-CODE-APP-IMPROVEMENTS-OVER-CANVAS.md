@@ -1098,6 +1098,15 @@ The user: "scan whole application settings … not same as canvas". Each screen 
 |---|---|---|
 | Contracts (11 fields), OPEX (the whole panel), Capex (the twelve month errors), Planning (height limitation), General Data (duplicate shareholder) | About 35 error messages whose canvas `*_ErrorMessage` label is `FontWeight.Semibold` were drawn regular, because the shared field error span is 400 for every caller. `CostField` has an opt-in `errorWeight="semibold"` and one `canvas.css` rule draws an opted-in error 600; each field opts in exactly where its canvas label is Semibold, so the labels that are regular in the same screens (Contracts closing dates, Capex Description / Total Costs / dates, Notes) stay regular. OPEX's two `Text` errors share a semibold class; Planning's height limitation and General Data's duplicate error have their own rule. UT-ERRWEIGHT-010..017 | **fixed** (not seen in a browser) |
 
+## Add Costs from Table: Cost Paid By follows the sub-account and is validated as the sheet changes (2 Dec 2026, CA-38, D167) — fixed, awaiting approval
+
+| Screen | Change | Status |
+|---|---|---|
+| Add Costs from Table (CAPEX / DEVEX) | **Add Row** leaves the new row selected, so a second Add Row stays under the same sub-account with its Cost Paid By (the PCF cleared the selection and sent it to the end of the sheet, under the last sub-account). UT-ADDCOST-CPB-010 | **fixed** (DIVERGENCE from the PCF; `ADD_ROW_FOLLOWS_NEW_ROW` is the way back) |
+| Add Costs from Table | A contract row a **paste** brings in with a blank Cost Paid By takes the DevCo/SPV default of its sub-account from `SPVDevCo Mapping Capex Devex`, as Add Row does. A pasted DevCo or SPV is never replaced; a value that is not DevCo or SPV stays blank. UT-ADDCOST-CPB-020..022 | **fixed** (new, no canvas equivalent) |
+| Add Costs from Table | A blank Cost Paid By has its own validation line per row, naming the sub-account and the contract ("Cost Paid By is missing or is not DevCo or SPV. Please select DevCo or SPV."), shown as the sheet changes and blocking Save like every validation. The canvas folded it into one generic line per sub-account. UT-ADDCOST-CPB-001, 002 | **fixed** (DIVERGENCE: new message) |
+| Add Costs from Table | A **notice that never blocks Save** for a row the user added, or whose Cost Paid By the user changed against the stored contract, when it differs from the sub-account's mapping. Stored contracts the user did not touch give none (51 % of DEV's contracts differ from the mapping). UT-ADDCOST-CPB-003..006 | **fixed** (new; product owner's option (a)) |
+
 ## Round: a half hidden by a binary representation error rounds up, as the canvas (25 Nov 2026) — reproduced
 
 | Screen | Change | Status |

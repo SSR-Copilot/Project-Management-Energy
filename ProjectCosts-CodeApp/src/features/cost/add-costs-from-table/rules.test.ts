@@ -4,7 +4,7 @@ import {
   sheetYearRange, referenceYears, uniqueId, costUniqueId, devCoSpvDefault, resolveRow,
   sheetTitle, buildInitialSheet, costPaidByText,
   validateDuplicateSubaccounts, validateCostOnAccount, validateDuplicateContracts,
-  validateMissingMetadata, validateStandardWord, validateContractHasCost, validateSheet,
+  validateMissingMetadata, validateCostPaidBy, warnCostPaidByDiffers, validateStandardWord, validateContractHasCost, validateSheet,
   sheetIsWritable, rowSignature, rowChanged, diffRows, costTypeFromText, isEditedFromPcf,
   initialContractSource, contractUpserts, costWrites, recomputeContractTotal,
   planContractDeletions, planContractDeletionsCanvasParity, canOpenBulkEdit, canSaveBulkEdit,
@@ -326,13 +326,81 @@ describe("validateDuplicateContracts", () => {
 });
 
 describe("validateMissingMetadata", () => {
-  it("UT-ADDCOST-008 rejects a blank Depreciation, ApplyVAT or CostPaidBy", () => {
+  it("UT-ADDCOST-008 rejects a blank Depreciation or ApplyVAT (a blank CostPaidBy is validateCostPaidBy's since CA-38)", () => {
     expect(validateMissingMetadata([row({ applyVat: null })])).toHaveLength(1);
     expect(validateMissingMetadata([row({ depreciation: null })])).toHaveLength(1);
-    expect(validateMissingMetadata([row({ costPaidBy: null })])).toHaveLength(1);
+    expect(validateMissingMetadata([row({ costPaidBy: null })])).toHaveLength(0);
     expect(validateMissingMetadata([row()])).toHaveLength(0);
     expect(validateMissingMetadata([row({ applyVat: "" })])[0]?.message)
       .toContain(ADDCOST_MSG.missingMetadata);
+  });
+});
+
+describe("Cost Paid By validation and notices (CA-38)", () => {
+  const sub80000 = "80000_0";
+
+  it("UT-ADDCOST-CPB-001 a blank Cost Paid By is refused, one line per row, naming the sub-account and the contract", () => {
+    const rows = [
+      row({ rowId: "a", description: "LOT 1", costPaidBy: null }),
+      row({ rowId: "a", description: "LOT 2", costPaidBy: "  " }),
+      row({ rowId: "a", description: "LOT 3", costPaidBy: "SPV" }),
+    ];
+    const errors = validateCostPaidBy(rows);
+    expect(errors.map((e) => e.message)).toEqual([
+      `${uniqueId(rows[0] as SheetRow)} - LOT 1${ADDCOST_MSG.costPaidByMissing}`,
+      `${uniqueId(rows[1] as SheetRow)} - LOT 2${ADDCOST_MSG.costPaidByMissing}`,
+    ]);
+    expect(ADDCOST_MSG.costPaidByMissing).toBe(" : Cost Paid By is missing or is not DevCo or SPV. Please select DevCo or SPV.");
+  });
+
+  it("UT-ADDCOST-CPB-002 validateSheet carries it (so Save is refused), and a missing Depreciation keeps the canvas text", () => {
+    const blank = validateSheet([row({ costPaidBy: null, months: [5, ...emptyMonths().slice(1)] })]);
+    expect(blank.map((e) => e.message)).toEqual([expect.stringContaining(ADDCOST_MSG.costPaidByMissing)]);
+    const both = validateSheet([row({ costPaidBy: null, depreciation: null, months: [5, ...emptyMonths().slice(1)] })]);
+    expect(both).toHaveLength(2);
+    expect(both.some((e) => e.message.endsWith(ADDCOST_MSG.missingMetadata))).toBe(true);
+    expect(validateSheet([row({ months: [5, ...emptyMonths().slice(1)] })])).toHaveLength(0);
+  });
+
+  const mapping = new Map([[sub80000, "SPV"], ["81001_0", "DevCo"]]);
+  const stored = [{ id: "c-spv", costType: CHOICE.costPaidType.spv }, { id: "c-devco", costType: CHOICE.costPaidType.devCo }];
+
+  it("UT-ADDCOST-CPB-003 a NEW row whose Cost Paid By differs from the mapping gets a notice, never an error", () => {
+    const rows = [row({ description: "New one", costPaidBy: "DevCo", projectContractId: null, months: [5, ...emptyMonths().slice(1)] })];
+    const notices = warnCostPaidByDiffers(rows, mapping, stored);
+    expect(notices.map((e) => e.message)).toEqual([
+      `${uniqueId(rows[0] as SheetRow)} - New one${ADDCOST_MSG.costPaidByDiffers("DevCo", "SPV")}`,
+    ]);
+    expect(notices[0]?.message).toContain("the DevCo/SPV mapping of this sub-account says SPV");
+    // The sheet is still writable: the notice is not part of validateSheet.
+    expect(validateSheet(rows)).toEqual([]);
+    expect(sheetIsWritable(validateSheet(rows))).toBe(true);
+  });
+
+  it("UT-ADDCOST-CPB-004 a row that agrees, has no mapping, or is blank gets no notice", () => {
+    expect(warnCostPaidByDiffers([row({ costPaidBy: "SPV" })], mapping, stored)).toEqual([]);
+    expect(warnCostPaidByDiffers([row({ accountNumber: "99999_0", costPaidBy: "DevCo" })], mapping, stored)).toEqual([]);
+    expect(warnCostPaidByDiffers([row({ costPaidBy: null })], mapping, stored)).toEqual([]);
+    expect(warnCostPaidByDiffers([row({ costPaidBy: "Somebody" })], mapping, stored)).toEqual([]);
+    expect(warnCostPaidByDiffers([row({ costPaidBy: "DevCo" })], new Map(), stored)).toEqual([]);
+  });
+
+  it("UT-ADDCOST-CPB-005 a stored contract that already differs from the mapping is silent; one the user CHANGED is noticed", () => {
+    const untouched = row({ projectContractId: "c-devco", costPaidBy: "DevCo" }); // stored DevCo, mapping SPV: legacy data
+    expect(warnCostPaidByDiffers([untouched], mapping, stored)).toEqual([]);
+    const changed = row({ projectContractId: "c-spv", costPaidBy: "DevCo" }); // stored SPV, the user switched it to DevCo
+    expect(warnCostPaidByDiffers([changed], mapping, stored)).toHaveLength(1);
+    // A stored contract with no Cost Type reads as DevCo (canvas default), so DevCo is "unchanged" for it.
+    expect(warnCostPaidByDiffers([row({ projectContractId: "c-none", costPaidBy: "DevCo" })], mapping, [{ id: "c-none", costType: null }])).toEqual([]);
+  });
+
+  it("UT-ADDCOST-CPB-006 one notice per row, and the same row in several years is one line", () => {
+    const rows = [
+      row({ rowId: "a", year: 2026, description: "X", costPaidBy: "DevCo", projectContractId: null }),
+      row({ rowId: "a", year: 2027, description: "X", costPaidBy: "DevCo", projectContractId: null }),
+      row({ rowId: "b", description: "Y", costPaidBy: "DevCo", projectContractId: null }),
+    ];
+    expect(warnCostPaidByDiffers(rows, mapping, stored)).toHaveLength(2);
   });
 });
 
@@ -1111,7 +1179,7 @@ describe("the indexed rules match the scanning ones they replaced", () => {
       expect(validateContractHasCost(rows), `seed ${seed}`).toEqual(oracleContractHasCost(rows));
       const all = [
         ...oracleDuplicateSubaccounts(rows), ...validateCostOnAccount(rows), ...oracleDuplicateContracts(rows),
-        ...validateMissingMetadata(rows), ...validateStandardWord(rows), ...oracleContractHasCost(rows),
+        ...validateMissingMetadata(rows), ...validateCostPaidBy(rows), ...validateStandardWord(rows), ...oracleContractHasCost(rows),
       ];
       const seen = new Set<string>();
       const expected = all.filter((e) => (seen.has(e.message) ? false : (seen.add(e.message), true)));

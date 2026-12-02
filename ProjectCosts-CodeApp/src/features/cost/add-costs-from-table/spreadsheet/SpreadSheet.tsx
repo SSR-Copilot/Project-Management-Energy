@@ -67,6 +67,34 @@ export interface ISpreadSheetProps {
 
 const generateRowID = (rowIndex: number) => `Row_${rowIndex + 1}`;
 
+/** CA-38: Add Row leaves the new row selected (the PCF forgot it). `false` is the PCF's behaviour, kept as the way back. */
+const ADD_ROW_FOLLOWS_NEW_ROW = true;
+
+/**
+ * CA-38: a contract row a PASTE brought in with a BLANK Cost Paid By takes the DevCo/SPV default of the sub-account it sits under,
+ * as Add Row does (bug 15410). `raw` is the row as the paste left it, `sanitized` after the cell rules. A value the user pasted that is
+ * not DevCo or SPV is NOT replaced: the grid blanks it and the validation says so. Label rows (a number or a name, or "*Account*")
+ * and rows without a description are never seeded.
+ */
+function seedPastedCostPaidBy(
+  raw: readonly SheetCell[],
+  sanitized: SheetCell[],
+  grid: readonly (readonly SheetCell[])[],
+  rowIndex: number,
+  payerDefaults: ReadonlyMap<string, string> | undefined,
+): SheetCell[] {
+  if (!payerDefaults || payerDefaults.size === 0) return sanitized;
+  const text = (cell: SheetCell | undefined) => (cell?.value ?? "").trim();
+  const description = text(sanitized[2]);
+  if (text(raw[3]) !== "" || description === "" || description.includes("*Account*")) return sanitized;
+  if (text(raw[0]) !== "" || text(raw[1]) !== "") return sanitized;
+  const payer = addRowCostPaidBy(grid, rowIndex, payerDefaults);
+  if (payer === "") return sanitized;
+  const seeded = [...sanitized];
+  seeded[3] = { ...(sanitized[3] ?? { value: "" }), value: payer };
+  return seeded;
+}
+
 /**
  * A month cell's value, forced to a whole number — typed, or pasted.
  *
@@ -554,7 +582,9 @@ export const SpreadSheetComp = React.memo(function SpreadSheetComp({
           return previous;
         }
 
-        const sanitized = sanitizeRow(row, rowIndex);
+        const cleaned = sanitizeRow(row, rowIndex);
+        // CA-38: only a paste seeds Cost Paid By; a row the user edits by hand and leaves blank stays blank (and is flagged).
+        const sanitized = reading !== null ? seedPastedCostPaidBy(row, cleaned, newData, rowIndex, payerDefaults) : cleaned;
         if (!wholeSheet && previous && dressedRows.has(previous) && sameValues(sanitized, previous)) {
           cleanRows.current.add(previous);
           return previous;
@@ -618,7 +648,7 @@ export const SpreadSheetComp = React.memo(function SpreadSheetComp({
         setData(sanitizedData);
       }
     },
-    [data, columns, width, setData],
+    [data, columns, width, setData, payerDefaults],
   );
 
   const handleSelect = React.useCallback(
@@ -722,7 +752,12 @@ export const SpreadSheetComp = React.memo(function SpreadSheetComp({
       updated.splice(selectedRowIndex + 1, 0, newRow);
       return updated;
     });
-    selectedRowIndexRef.current = null;
+    /*
+     * DIVERGENCE (CA-38): the PCF forgot the selection here, so a second Add Row with no click in between went to the END of the sheet,
+     * under the LAST sub-account, with that sub-account's Cost Paid By. The new row now becomes the selected one: the next Add Row
+     * (or Delete Row) acts next to it, under the same sub-account.
+     */
+    selectedRowIndexRef.current = ADD_ROW_FOLLOWS_NEW_ROW ? selectedRowIndex + 1 : null;
     onAddRow?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [addRowToken]);

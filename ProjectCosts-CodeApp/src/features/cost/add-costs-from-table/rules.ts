@@ -98,6 +98,20 @@ export const ADDCOST_MSG = {
   duplicateContract:
     " :- There cannot be two contracts with the same name under the same sub-account.",
   missingMetadata: " : Please fill out the missing cost information.",
+  /**
+   * DIVERGENCE (CA-38): the canvas folds a blank Cost Paid By into `missingMetadata` above, which names neither the field nor the
+   * row. A blank Cost Paid By now has its own message, in the same list and the same shape as the others. A value that is not
+   * DevCo or SPV is turned blank by the grid, so this one covers it too. NEW — no canvas equivalent.
+   */
+  costPaidByMissing: " : Cost Paid By is missing or is not DevCo or SPV. Please select DevCo or SPV.",
+  /**
+   * NEW — no canvas equivalent (CA-38, product owner's option (a), 2 Dec 2026): a notice, never a blocker, for a row whose Cost
+   * Paid By differs from the DevCo/SPV mapping of its sub-account. The canvas lets a user switch Cost Paid By (it asks first),
+   * and about half of the contracts stored in DEV already differ from the mapping.
+   */
+  costPaidByDiffers: (value: string, mapped: string) =>
+    ` : Cost Paid By is ${value}, but the DevCo/SPV mapping of this sub-account says ${mapped}. `
+    + "This will influence the liquidity planning and BoP.",
   /** NEW — no canvas equivalent: guards the reserved contract name "Standard". */
   standardReserved:
     ' : The term "Standard" is applicable only for system-prefilled contracts.',
@@ -607,11 +621,58 @@ export function validateDuplicateContracts(rows: readonly SheetRow[]): Validatio
     .map((r) => ({ ...key(r), message: `${r.description}${ADDCOST_MSG.duplicateContract}` }));
 }
 
-/** Validation 4 — Depreciation, ApplyVAT or CostPaidBy missing. */
+/**
+ * Validation 4 — Depreciation or ApplyVAT missing. The canvas (`locMissingValues`) also counts CostPaidBy here; since CA-38 a
+ * blank Cost Paid By is `validateCostPaidBy`'s, with a message that says what is missing.
+ */
 export function validateMissingMetadata(rows: readonly SheetRow[]): ValidationError[] {
   return rows
-    .filter((r) => isBlank(r.depreciation) || isBlank(r.applyVat) || isBlank(r.costPaidBy))
+    .filter((r) => isBlank(r.depreciation) || isBlank(r.applyVat))
     .map((r) => ({ ...key(r), message: `${uniqueId(r)}${ADDCOST_MSG.missingMetadata}` }));
+}
+
+/** The row, named the way a validation line names it: sub-account and contract. */
+const rowLabel = (r: SheetRow): string => `${uniqueId(r)} - ${r.description}`;
+
+/**
+ * Validation 4b (CA-38) — Cost Paid By blank. Shown as the sheet changes, like every validation here. One line per row, naming the
+ * sub-account and the contract. A pasted value that is not DevCo or SPV is turned blank by the grid, so it lands here too.
+ */
+export function validateCostPaidBy(rows: readonly SheetRow[]): ValidationError[] {
+  return rows
+    .filter((r) => isBlank(r.costPaidBy))
+    .map((r) => ({ ...key(r), message: `${rowLabel(r)}${ADDCOST_MSG.costPaidByMissing}` }));
+}
+
+/**
+ * The notices of CA-38 (option (a)): a row whose Cost Paid By differs from the DevCo/SPV mapping of its sub-account. They do not
+ * block Save, and `validateSheet` does not return them.
+ *
+ * Only a row the user added, or whose Cost Paid By the user changed against the stored contract, is noticed: about half of the
+ * contracts already in DEV differ from the mapping, and a sheet that opens with hundreds of notices says nothing. A sub-account
+ * without a mapping row, or a blank value, gives none (a blank is `validateCostPaidBy`'s). One line per row, de-duplicated.
+ */
+export function warnCostPaidByDiffers(
+  rows: readonly SheetRow[],
+  payerByNumber: ReadonlyMap<string, string>,
+  existingContracts: readonly Pick<ExistingContract, "id" | "costType">[],
+): ValidationError[] {
+  if (payerByNumber.size === 0) return [];
+  const stored = new Map(existingContracts.map((c) => [c.id, costPaidByText(c.costType)]));
+  const seen = new Set<string>();
+  const out: ValidationError[] = [];
+  for (const r of rows) {
+    const value = (r.costPaidBy ?? "").trim();
+    const mapped = payerByNumber.get(r.accountNumber);
+    if ((value !== "DevCo" && value !== "SPV") || (mapped !== "DevCo" && mapped !== "SPV") || value === mapped) continue;
+    const before = r.projectContractId === null ? undefined : stored.get(r.projectContractId);
+    if (before === value) continue; // the stored contract already says this: not the user's change
+    const message = `${rowLabel(r)}${ADDCOST_MSG.costPaidByDiffers(value, mapped)}`;
+    if (seen.has(message)) continue;
+    seen.add(message);
+    out.push({ ...key(r), message });
+  }
+  return out;
 }
 
 /**
@@ -646,6 +707,7 @@ export function validateSheet(rows: readonly SheetRow[]): ValidationError[] {
     ...validateCostOnAccount(rows),
     ...validateDuplicateContracts(rows),
     ...validateMissingMetadata(rows),
+    ...validateCostPaidBy(rows),
     ...validateStandardWord(rows),
     ...validateContractHasCost(rows),
   ];

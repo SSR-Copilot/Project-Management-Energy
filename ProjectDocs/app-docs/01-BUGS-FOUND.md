@@ -1618,6 +1618,28 @@ Pinned by UT-ERRWEIGHT-010..017. **Not changed:** the colour of the General Data
 `akzent5`), the OPEX and Land Lease StartDate errors the code never renders (O-12, LL-D6), Tanya's two canvas-identity findings. Needs a look
 in the running app: the computed weight of each field above (600), and of the regular ones that must stay 400.
 
+### CA-38 · Add Costs from Table: Cost Paid By does not follow the sub-account after Add Row or a paste, and is not checked against the DevCo/SPV mapping (reported 2 Dec 2026, fixed the same day, uncommitted until approved)
+
+**Reported by the business stakeholders.** In the CAPEX/DEVEX Add Costs from Table sheet, adding a row does not give the right Cost Paid By for the sub-account, although the Dataverse table `SPVDevCo Mapping Capex Devex` holds the exact mapping; and a row (or rows) pasted from elsewhere is not validated for Cost Paid By in real time, before Save.
+
+**What the live mapping holds (VSBCloud_Dev, read through the active pac profile on 2 Dec 2026).** 42 rows, one per sub-account: `vsb_namesubaccount` (lookup) and `vsb_devcospv` (DevCo 952850001, SPV 952850002), no duplicates. Four mapped sub-accounts (80000_0, 81000_0, 81000_1, 85002_0) are inactive in the chart, so the sheet never loads them; the active 83000_0 has no mapping row.
+
+**Causes (three code-app defects and one rule the canvas never had).**
+1. **Add Row forgot its place.** `SpreadSheet.tsx` cleared the remembered selection after the first Add Row (PCF behaviour). A second Add Row with no click in between went to the END of the sheet, under the LAST sub-account, with that sub-account's mapping (reproduced with a probe before the fix).
+2. **A pasted row was never seeded.** Only Add Row (bug 15410) took the mapping. A pasted contract row with a blank Cost Paid By stayed blank.
+3. **The check said nothing useful.** A blank Cost Paid By was part of the canvas's one generic line, "<number - name> : Please fill out the missing cost information.", which names neither the field nor the contract, and one line covers every row of a sub-account. A pasted value that is not DevCo or SPV (for example "Dev Co") was turned blank without a word.
+4. **A value was never compared with the mapping.** The canvas does not do it either: it hands the mapping to the PCF for Add Row only. Pasting DevCo under an SPV-mapped sub-account saved silently (the stakeholders' example workbook does this for 80000_0 and 80001_0, 20 rows per sheet).
+
+**Why the mismatch is a notice, not an error (product owner, option (a)).** In DEV, 2,870 of the 5,623 stored contracts with a Cost Type (51 %) differ from the mapping; the canvas lets a user switch Cost Paid By after a confirmation. A blocking rule would stop most projects from saving.
+
+**Fixed (2 Dec 2026), D167.**
+- Add Row leaves the new row selected, so the next Add Row (or Delete Row) acts next to it, under the same sub-account (`ADD_ROW_FOLLOWS_NEW_ROW`, UT-ADDCOST-CPB-010).
+- A contract row a PASTE brings in with a blank Cost Paid By takes the default of its sub-account (`seedPastedCostPaidBy`, UT-ADDCOST-CPB-020..022). A pasted DevCo or SPV is never replaced; a value that is not DevCo or SPV is not replaced either, it stays blank so the check names it.
+- A blank Cost Paid By has its own validation line per row, in the validation list: "<number - name> - <contract> : Cost Paid By is missing or is not DevCo or SPV. Please select DevCo or SPV." It blocks Save, as every validation does (`validateCostPaidBy`, UT-ADDCOST-CPB-001, 002). Depreciation and Apply VAT keep the canvas line.
+- A notice, never an error, for a row the user added or whose Cost Paid By the user changed against the stored contract when it differs from the mapping (`warnCostPaidByDiffers`, UT-ADDCOST-CPB-003..006). Stored contracts the user did not touch give none.
+
+**Not changed:** the canvas default of DevCo for a stored contract with no Cost Type; the mapping table itself (nothing writes it); an inactive mapped sub-account. **Needs a look in the running app:** two Add Rows in a row, a paste with blank, valid and invalid Cost Paid By, and the notice list.
+
 ---
 
 ## Verification notes

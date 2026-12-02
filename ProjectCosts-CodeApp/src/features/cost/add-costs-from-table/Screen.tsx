@@ -35,7 +35,7 @@ import { probeRender } from "@/platform/renderProbe";
 import {
   ADDCOST_MSG, ADDCOST_SPINNER, buildInitialSheet, canOpenBulkEdit, canSaveBulkEdit, payerDefaultsByNumber,
   saveFailureText, sheetTitle, sheetYearRange, showsCheckingPhase, validateSheet,
-  type SheetRow, type ValidationError,
+  warnCostPaidByDiffers, type SheetRow, type ValidationError,
 } from "./rules";
 
 /**
@@ -252,6 +252,15 @@ export default function AddCostsFromTableScreen() {
     validationMs.current = performance.now() - t0;
     return out;
   }, [currentRows]);
+
+  /*
+   * CA-38 (option (a)): rows whose Cost Paid By differs from the mapping of their sub-account. Shown as the sheet changes, in the
+   * same shape as the validation list, but they never block Save (`errors` above is what blocks).
+   */
+  const warnings: ValidationError[] = useMemo(
+    () => warnCostPaidByDiffers(currentRows, payerDefaultsByNumberMap, existingContracts),
+    [currentRows, payerDefaultsByNumberMap, existingContracts],
+  );
 
   const back = () => navigate({ pathname: "/costs/capex", search: `?category=${category}` });
 
@@ -541,6 +550,14 @@ export default function AddCostsFromTableScreen() {
             <div>{`${errors.length} validation error(s):`}</div>
             <ul>
               {errors.map((e) => <li key={`${e.rowKey}-${e.message}`}>{e.message}</li>)}
+            </ul>
+          </div>
+        ) : null}
+        {warnings.length > 0 ? (
+          <div className="canvas-error" role="status" data-testid="add-costs-cost-paid-by-notices">
+            <div>{`${warnings.length} notice(s) (they do not block Save):`}</div>
+            <ul>
+              {warnings.map((e) => <li key={`${e.rowKey}-${e.message}`}>{e.message}</li>)}
             </ul>
           </div>
         ) : null}

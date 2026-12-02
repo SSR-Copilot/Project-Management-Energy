@@ -9339,3 +9339,36 @@ Result: pasting a table over its earlier version with ONE contract changed keeps
 1. Confirm that a whole-worksheet paste should keep replacing the sheet (rows after the pasted table are removed), as the PCF intended, now that the length is exact.
 2. Should a paste of a table identical to the sheet but SHORTER (nothing changed) still leave the sheet alone, as the PCF does? It does today.
 3. A Save after a short paste deletes the rows that were dropped, with their cost history (D51 safety net). Is a confirmation wanted before such a delete? Not built.
+
+## D167 — Add Costs from Table: Cost Paid By follows the sub-account after Add Row and a paste, and is validated as the sheet changes (2 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
+
+**Status:** implemented and committed on `RounakDev1`, NOT product-approved, NOT run on DEV. Bug CA-38 in `01-BUGS-FOUND.md`; file 13.
+**Reported by:** the business stakeholders. Adding a row in the CAPEX/DEVEX Add Costs from Table sheet does not give the Cost Paid By that belongs to the sub-account, although `SPVDevCo Mapping Capex Devex` holds the mapping; and rows pasted from elsewhere are not validated for Cost Paid By before Save.
+**Decision of the product owner (2 Dec 2026):** option (a). A Cost Paid By that differs from the mapping is a notice, not a blocker; the other checks are validation lines in the same list as the others.
+
+### 1. What the canvas / PCF does
+
+- The canvas hands the mapping (`colSubaccountMappedCostPaid`: Account Number, DevCo/SPV) to the PCF, which uses it for **Add Row only** (bug 15410). It clears its remembered selection after each Add Row.
+- The canvas checks one thing: `IsBlank(Depreciation) || IsBlank(ApplyVAT) || IsBlank(CostPaidBy)`, one generic line per sub-account (`locMissingValues`). It never compares a value with the mapping, and lets a user switch a contract's Cost Paid By after a confirmation (the Capex screen's "Are you sure you want to switch the Cost Paid by ...").
+- The cell rule turns any value that is not DevCo or SPV (ignoring case and spaces) into blank.
+
+### 2. Measured on VSBCloud_Dev (2 Dec 2026, read through the active pac profile, read only)
+
+- The mapping has 42 rows, one per sub-account, no duplicates. Four mapped sub-accounts are inactive in the chart (80000_0, 81000_0, 81000_1, 85002_0), so the sheet never loads them; the active 83000_0 has no mapping row.
+- Of the stored contracts with a Cost Type, 2,870 differ from the mapping and 2,753 agree (51 % differ; the contracts are grouped by sub-account name, so treat the figure as a size, not an exact count). A blocking mapping rule would stop most projects from saving. This is why the mapping is a default and a notice, not a constraint.
+- The stakeholders' example workbook has DevCo on every contract of 80000_0 and 80001_0 (mapping: SPV), 20 rows per sheet; it pasted and saved without a message.
+
+### 3. What this app does now (DIVERGENCE)
+
+- **Add Row stays put.** The new row becomes the selected row, so the next Add Row or Delete Row acts next to it, under the same sub-account. The PCF forgot the selection, so a second Add Row with no click in between went to the end of the sheet, under the last sub-account, with that sub-account's mapping. `ADD_ROW_FOLLOWS_NEW_ROW` (`SpreadSheet.tsx`, `true`) is the way back to the PCF behaviour. UT-ADDCOST-CPB-010 (fails with the switch `false`).
+- **A paste seeds a blank Cost Paid By.** A contract row a paste brings in with a blank Cost Paid By takes the default of the sub-account it sits under (`seedPastedCostPaidBy`, the same lookup as Add Row, `addRowCostPaidBy`). Only a paste seeds; a row the user leaves blank by hand stays blank. A pasted DevCo or SPV is never replaced. A pasted value that is not DevCo or SPV is not replaced either: the grid blanks it, as before, and the validation names it. UT-ADDCOST-CPB-020..022.
+- **A blank Cost Paid By has its own validation line** (`validateCostPaidBy`, in `validateSheet`, so it blocks Save like every validation): "<number - name> - <contract> : Cost Paid By is missing or is not DevCo or SPV. Please select DevCo or SPV." One line per row. `validateMissingMetadata` keeps the canvas line for Depreciation and Apply VAT only. UT-ADDCOST-CPB-001, 002; UT-ADDCOST-008 updated.
+- **A notice, never a blocker** (`warnCostPaidByDiffers`, shown under the validation list as "N notice(s) (they do not block Save):"): a row whose Cost Paid By differs from the mapping of its sub-account, only when the row is new or the user changed Cost Paid By against the stored contract. A stored contract the user did not touch gives none, so a sheet does not open with hundreds of notices. A sub-account with no mapping, or a blank, gives none. UT-ADDCOST-CPB-003..006.
+- Not changed: the canvas default of DevCo for a stored contract with no Cost Type (`buildInitialSheet`); the mapping table; nothing writes it.
+
+### 4. Questions for the product owner
+
+1. Should a mismatch with the mapping ever block Save (for new or changed rows only), or stay a notice?
+2. Is a pasted value such as "Dev Co" to be blanked and named (now), or corrected to DevCo?
+3. Four mapped sub-accounts are inactive in DEV and one active sub-account (83000_0) has no mapping row: a data question for whoever owns the mapping.
+
