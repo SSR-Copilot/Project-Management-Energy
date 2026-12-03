@@ -1120,6 +1120,19 @@ The user: "scan whole application settings … not same as canvas". Each screen 
 |---|---|---|
 | Add Costs from Table (CAPEX / DEVEX) | A pasted or typed row under a sub-account the sheet does not hold (inactive, unknown, or of another category) now says `<number - name> : Sub-account not found in this category or inactive. Please remove its rows.` The canvas gave every row without a sub-account id the text "Cost entered below Account instead of Sub-Account.", which blamed the user for a cost "below Account" when the row sat under `80000_0`. An ACCOUNT number (no `_`) keeps the canvas text. UT-ADDCOST-SUBUNAVAIL-001..003, 010 | **fixed** (DIVERGENCE from the canvas message; `UNAVAILABLE_SUBACCOUNT_OWN_MESSAGE` is the way back; not seen in a browser) |
 
+## Add Costs from Table: Ctrl+A selects the whole worksheet (3 Dec 2026, CA-41, D170) — fixed, awaiting approval
+
+| Screen | Change | Status |
+|---|---|---|
+| Add Costs from Table (CAPEX / DEVEX) | Ctrl+A (Cmd+A) in the grid now selects the whole worksheet, as clicking the corner cell does. The PCF's grid library has no such shortcut, so Ctrl+A changed nothing and a table pasted next landed at the last clicked cell (up to 33 rows where 25 were pasted, 21 to 23 of them in the wrong place, account columns written into month columns). With the whole worksheet selected a paste replaces the sheet from its first row (CA-34). Not active while a cell is being edited, nor with Shift or Alt. UT-ADDCOST-SELALL-001..004; checked in real Chromium (8 scenarios, 0 differing rows) | **fixed** (new, no canvas equivalent; `SELECT_ALL_SHORTCUT` is the way back; not seen on DEV) |
+| Add Costs from Table | A table copied WITH its header row (first three header cells recognised) selects the whole worksheet before it is pasted, wherever the user clicked last, or selected the row numbers from the first data row. Before, it started at that cell and moved every row (CA-41, second part). Rows without a header still go to the clicked cell. UT-ADDCOST-PASTE-040..042, UT-ADDCOST-SELALL-005, 006; real Excel and Chromium, both scenarios pass | **fixed** (new; `HEADER_LED_PASTE_SELECTS_WORKSHEET` is the way back) |
+
+## Add Costs from Table: a row without a description does not make a sub-account "duplicated" (3 Dec 2026, CA-42, D171) — fixed, awaiting approval
+
+| Screen | Change | Status |
+|---|---|---|
+| Add Costs from Table (CAPEX / DEVEX) | An Add Row row, a blank line pasted from Excel, or a cleared description no longer makes the sheet say "<sub-account> is duplicated. Please ensure it is unique." The PCF started a new row group at every row without a description and then dropped that row, so the contracts around it looked like two places of one sub-account. Only an account or sub-account row starts a group now; a sub-account that really sits at two places is still reported. UT-ADDCOST-ROWGROUP-001..004 | **fixed** (SOURCE DEFECT of the PCF; `BLANK_ROW_STARTS_NEW_GROUP` is the way back; real Excel confirmed) |
+
 ## Round: a half hidden by a binary representation error rounds up, as the canvas (25 Nov 2026) — reproduced
 
 | Screen | Change | Status |

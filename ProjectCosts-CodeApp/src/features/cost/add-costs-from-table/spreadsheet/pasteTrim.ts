@@ -22,6 +22,20 @@ export function pastedLineCount(text: string): number {
   return trimmed === "" ? 0 : trimmed.split(/\r\n|\n|\r/).length;
 }
 
+/** The first three cells of the sheet's header row (`Account Number`, `Account Name`, `Cost Description`), lower case. */
+const TABLE_HEADER_START = ["account number", "account name", "cost description"] as const;
+
+/**
+ * CA-41: whether pasted text is a whole table copied WITH its header row, that is whether its first line starts with the sheet's own
+ * first three header cells (ignoring case and spaces). Excel gives tab-separated cells; a month header it turned into a date does not
+ * matter, only these three.
+ */
+export function startsWithTableHeader(text: string): boolean {
+  const firstLine = text.split(/\r\n|\n|\r/, 1)[0] ?? "";
+  const cells = firstLine.split("\t").map((cell) => cell.trim().toLowerCase());
+  return TABLE_HEADER_START.every((header, i) => cells[i] === header);
+}
+
 /**
  * CA-34 (1 Dec 2026): whether a whole-worksheet paste takes the pasted table's own length from the clipboard. `true` is the fix;
  * `false` gives back the canvas rule (`wholeSheetKeepRowsCanvasParity`) with its cut-off.
@@ -70,13 +84,16 @@ export function useTrimmedGridPaste(
   gridRef: React.RefObject<HTMLElement | null>,
   onPaste?: (lines: number) => void,
   onInteraction?: () => void,
+  beforePaste?: (text: string) => void,
 ): void {
   const told = React.useRef(onPaste);
   const interacted = React.useRef(onInteraction);
+  const before = React.useRef(beforePaste);
   // The listeners below read the latest callbacks; kept current after each render, not during it.
   React.useEffect(() => {
     told.current = onPaste;
     interacted.current = onInteraction;
+    before.current = beforePaste;
   });
   React.useEffect(() => {
     const interaction = (event: Event) => {
@@ -96,6 +113,8 @@ export function useTrimmedGridPaste(
       // No way to build the replacement event (an old engine): the library takes the paste as before.
       if (typeof ClipboardEvent === "undefined" || typeof DataTransfer === "undefined") return;
       const text = event.clipboardData?.getData("text/plain") ?? "";
+      // CA-41: before the library sees the paste (it writes at its ACTIVE cell), so a selection made here applies to it.
+      before.current?.(text);
       told.current?.(pastedLineCount(text));
       const trimmed = trimTrailingLineBreak(text);
       if (trimmed === text) return;

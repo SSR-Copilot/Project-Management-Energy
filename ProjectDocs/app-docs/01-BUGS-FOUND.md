@@ -1665,6 +1665,32 @@ in the running app: the computed weight of each field above (600), and of the re
 
 **Not changed:** whether the sheet should accept inactive sub-accounts at all (DEV holds 392 contracts under the inactive `80000_0`, which the sheet does not show); the canvas rows cannot say which of the three reasons applies, and neither can this app (it only reads active rows). **Needs a look in the running app:** paste the table again and read the validation list.
 
+### CA-41 · Add Costs from Table: Ctrl+A does not select the worksheet, so a pasted table lands at the last clicked cell (reported 3 Dec 2026 as "only the rows up to the last change are pasted"; fixed the same day, uncommitted)
+
+**Reported by the product owner on DEV.** Excel copy of the sheet's data, a change in Excel, copy of the complete rows, paste into the sheet: before any Save, not all rows are there, only those up to the last change. The user pressed **Ctrl+A** before pasting.
+
+**What was and was not reproduced (real Chromium, the real grid component on the Vite dev server, a real clipboard and Ctrl+V; 25-row and 141-row tables, 36 and 180 months, Excel line breaks and Copy Table line breaks, the change at the start, middle and end, a click or key press during a slow paste).** The CA-34 cut-off itself did NOT reproduce: every paste made through the corner cell kept every row (CA-34's fix is in the deployed history: `2d4c98c` is an ancestor of `cf75445`). What DID reproduce is the Ctrl+A path.
+
+**Cause (a PCF limitation the code app inherited).** react-spreadsheet 0.9.5 has no Ctrl+A / Cmd+A shortcut (its meta-key handler table is empty; "select the whole worksheet" exists only as a click on the corner cell). In the sheet Ctrl+A therefore changes nothing, and the library writes a paste at its ACTIVE cell. Only the corner selection sets the active cell to A1, which is what makes a paste replace the sheet from its first row (CA-34's whole-worksheet path). After a click anywhere else, then Ctrl+A, then paste, the table started at the clicked cell:
+- clicked the header cell: correct (the active cell is A1);
+- clicked the first label row: 26 rows, 21 rows differ from what was pasted; a contract row: 29 rows, 23 differ; a month cell: 33 rows, 23 differ, the account number and name written into month columns;
+- label rows are read-only, so they keep their old values while the pasted rows move around them: a table that looks cut or scrambled around the point where the user clicked.
+The effect depends on where the user clicked last, which is why it looks like "up to the last change". It is the closest real defect to the report found; the exact reported count of rows was not seen.
+
+**Fixed (3 Dec 2026), D170.** Ctrl+A / Cmd+A in the grid presses the corner cell (`selectAllOnShortcut`, `SpreadSheet.tsx`): the whole worksheet is selected, the active cell is A1, and the next paste replaces the sheet from its first row. Not while a cell is being edited (an input keeps its own select-all), not with Shift or Alt, and the "a" never reaches the library (it would have started editing the active cell). `SELECT_ALL_SHORTCUT` (`true`) is the way back. Real Chromium, eight Ctrl+A scenarios (click on the header, a label row, a contract description, a month cell, the corner; Excel copy with stray rows; changes in either account): 0 rows differ in all eight (4 of them differed before). Tests UT-ADDCOST-SELALL-001..004 (001 and 002 fail with the switch off).
+
+**Second part (found by the end-to-end test of 3 Dec 2026, see below).** A table copied WITH its header row and pasted after a click on a data cell, or with the row numbers selected from the first DATA row, started at that cell too (the same cause, without Ctrl+A). It now selects the whole worksheet first when the pasted text starts with the sheet's own first three header cells (`startsWithTableHeader`, `HEADER_LED_PASTE_SELECTS_WORKSHEET`); rows pasted WITHOUT a header still go to the clicked cell (UT-ADDCOST-PASTE-040..042, UT-ADDCOST-SELALL-005, 006).
+
+**Not changed:** a paste of rows WITHOUT a header made with a plain click still lands at the clicked cell, as in the PCF and in every spreadsheet; a paste that equals the first rows of the sheet but is shorter leaves the sheet alone (D166 Q2), while a shorter paste that changes a row replaces it (D166 Q1). **Needs a look on DEV:** click a cell, Ctrl+A, paste the table.
+
+### CA-42 · Add Costs from Table: a row without a description makes the sheet say "<sub-account> is duplicated" (found 3 Dec 2026 by the Excel round-trip test, fixed the same day, uncommitted)
+
+**Found by the end-to-end test, not reported.** After "Cost description required" (CA-39) was in place, an Excel round trip that cleared one description, or added a row without one, gave TWO validation lines: `<sub-account> is duplicated. Please ensure it is unique.` and `<sub-account> : Cost description required.` The first is false.
+
+**Cause (a PCF defect, `sanitizeSpreadsheetData`).** It bumps its `Row_ID` group counter at an account row, a sub-account row, AND at every row with an empty description (`col2.value.length === 0`), then drops that row. The contracts after it get a different `Row_ID` than those before it, so one sub-account (one uniqueId and year) looks like it sits at two places and `validateDuplicateSubaccounts` reports it. Any blank line inside a sub-account's block did this, in the canvas too (an Add Row row, a blank line pasted from Excel).
+
+**Fixed (3 Dec 2026), D171.** Only an account or sub-account row starts a group (`BLANK_ROW_STARTS_NEW_GROUP`, `SpreadSheet.tsx`, `false`; `true` is the PCF). A sub-account that really sits at two places is still reported (UT-ADDCOST-ROWGROUP-004). Tests UT-ADDCOST-ROWGROUP-001..004 (001..003 fail with the switch on). Real Excel: the two CA-39 scenarios give one line each.
+
 ---
 
 ## Verification notes

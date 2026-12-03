@@ -10,7 +10,7 @@ import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
-  WHOLE_SHEET_PASTE_EXTENT, pastedLineCount, trimTrailingLineBreak, useTrimmedGridPaste, wholeSheetKeepRows,
+  WHOLE_SHEET_PASTE_EXTENT, pastedLineCount, startsWithTableHeader, trimTrailingLineBreak, useTrimmedGridPaste, wholeSheetKeepRows,
   wholeSheetKeepRowsCanvasParity,
 } from "./pasteTrim";
 
@@ -115,6 +115,46 @@ describe("Bug 15333: a pasted Excel row is one row", () => {
       fireEvent.keyDown(screen.getByTestId("outside"), { key: "a" });
       expect(interactions).toHaveLength(2);
     });
+  });
+});
+
+describe("CA-41: a table copied with its header row", () => {
+  it("UT-ADDCOST-PASTE-040 the first line starting with the sheet's own first three headers is a whole table", () => {
+    const head = "Account Number\tAccount Name\tCost Description\tCost Paid By\tDepreciation\tApply VAT";
+    expect(startsWithTableHeader(`${head}\tJan-26\tFeb-26\r\n80000\tTurbine\t*Account*\r\n`)).toBe(true); // Excel turns 01/2026 into Jan-26: only 3 cells count
+    expect(startsWithTableHeader(`  account number \tACCOUNT NAME\tcost description\r\nx`)).toBe(true); // case and spaces
+    expect(startsWithTableHeader(head)).toBe(true); // a header alone
+  });
+
+  it("UT-ADDCOST-PASTE-041 anything else is not: rows without a header, a partial header, other columns, empty text", () => {
+    expect(startsWithTableHeader("80000\tTurbine\t*Account*\r\n")).toBe(false);
+    expect(startsWithTableHeader("Account Number\tAccount Name\r\nx\ty")).toBe(false);
+    expect(startsWithTableHeader("Account Name\tAccount Number\tCost Description")).toBe(false);
+    expect(startsWithTableHeader("x\r\nAccount Number\tAccount Name\tCost Description")).toBe(false); // the FIRST line only
+    expect(startsWithTableHeader("")).toBe(false);
+  });
+
+  it("UT-ADDCOST-PASTE-042 the paste hook calls beforePaste with the text, before the library's own listener, for a grid paste only", () => {
+    vi.stubGlobal("ClipboardEvent", StubClipboardEvent);
+    vi.stubGlobal("DataTransfer", StubDataTransfer);
+    const order: string[] = [];
+    const library = () => { order.push("library"); };
+    document.addEventListener("paste", library);
+    function Probe() {
+      const ref = React.useRef<HTMLDivElement>(null);
+      useTrimmedGridPaste(ref, undefined, undefined, (text) => { order.push(`before:${text.length}`); });
+      return <div><div ref={ref}><div tabIndex={0} data-testid="in">in</div><input data-testid="ed" /></div><div data-testid="out">out</div></div>;
+    }
+    render(<Probe />);
+    pasteOn(screen.getByTestId("in"), "abc"); // no final break: not re-dispatched
+    expect(order).toEqual(["before:3", "library"]);
+    order.length = 0;
+    pasteOn(screen.getByTestId("ed"), "typed");
+    pasteOn(screen.getByTestId("out"), "elsewhere");
+    expect(order).toEqual(["library", "library"]); // a cell editor's paste and a paste outside the grid never reach it
+    document.removeEventListener("paste", library);
+    cleanup();
+    vi.unstubAllGlobals();
   });
 });
 

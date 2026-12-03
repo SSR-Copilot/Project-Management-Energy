@@ -21,7 +21,7 @@ import "./MySpreadsheet.css";
 import DropdownEditor from "./CostPaidBy";
 import YesNoEditor from "./YesNoDropDown";
 import { fromView, toView, viewColumns } from "./viewColumns";
-import { useTrimmedGridPaste, wholeSheetKeepRows } from "./pasteTrim";
+import { startsWithTableHeader, useTrimmedGridPaste, wholeSheetKeepRows } from "./pasteTrim";
 import {
   DEFAULT_ROW_HEIGHT, columnRuns, columnWindowFor, rowDrawn, rowWindowFor, sameColumnWindow, sameRowWindow,
   type ColumnWindow, type RowWindow,
@@ -69,6 +69,25 @@ const generateRowID = (rowIndex: number) => `Row_${rowIndex + 1}`;
 
 /** CA-38: Add Row leaves the new row selected (the PCF forgot it). `false` is the PCF's behaviour, kept as the way back. */
 const ADD_ROW_FOLLOWS_NEW_ROW = true;
+
+/**
+ * CA-41: Ctrl+A (Cmd+A) selects the whole worksheet, as clicking the corner does. react-spreadsheet 0.9.5 has no such shortcut (its
+ * meta-key table is empty), so in the PCF Ctrl+A left the selection where it was and the next paste landed at the last clicked cell:
+ * a table copied from Excel started in the middle of the sheet (rows 26 to 33 where 25 were pasted, month columns overwritten by the
+ * account columns). Only the corner selection makes a paste replace the sheet from its first row. `false` is the PCF's behaviour.
+ */
+const SELECT_ALL_SHORTCUT = true;
+
+/** CA-42: `true` is the PCF, where a row without a description starts a new `Row_ID` group (and so reports a false "duplicated"). */
+const BLANK_ROW_STARTS_NEW_GROUP = false;
+
+/**
+ * CA-41 (second part): a paste whose first line is the sheet's own header (a table copied from Excel with its header row) selects the
+ * whole worksheet first, as the corner cell does, wherever the user clicked last. The library writes a paste at the active cell, so such
+ * a table pasted after a click on a data cell, or with the row numbers selected from the first data row, started there and moved every
+ * row. `false` is the PCF's behaviour.
+ */
+const HEADER_LED_PASTE_SELECTS_WORKSHEET = true;
 
 /**
  * CA-38: a contract row a PASTE brought in with a BLANK Cost Paid By takes the DevCo/SPV default of the sub-account it sits under,
@@ -262,7 +281,14 @@ function sanitizeSpreadsheetData(costDes: SheetCell[][]): SheetCell[][] {
       col2.value = "";
     }
 
-    if (col2.value.length === 0 || accName.length !== 0 || accNo.length !== 0) {
+    /*
+     * SOURCE DEFECT (CA-42): the PCF also started a new row group at a row with NO description (`col2.value.length === 0`), a row this
+     * function then drops. The contracts after it got another `Row_ID` than the ones before it, so one sub-account (one uniqueId and
+     * year) looked like it sat at two places and the sheet said "<number - name> is duplicated. Please ensure it is unique." for a
+     * blank or half-filled line (an Add Row row, a blank line in Excel). Only an account or sub-account row starts a group now.
+     * `BLANK_ROW_STARTS_NEW_GROUP` is the PCF rule.
+     */
+    if (accName.length !== 0 || accNo.length !== 0 || (BLANK_ROW_STARTS_NEW_GROUP && col2.value.length === 0)) {
       rowIDCounter++;
     }
     const currentRowID = `Row_${rowIDCounter}`;
@@ -505,6 +531,10 @@ export const SpreadSheetComp = React.memo(function SpreadSheetComp({
     gridRef,
     (lines) => { pasteReadingRef.current = { lines }; },
     () => { pasteReadingRef.current = null; },
+    (text) => {
+      if (!HEADER_LED_PASTE_SELECTS_WORKSHEET || !startsWithTableHeader(text)) return;
+      gridRef.current?.querySelector<HTMLElement>("table tr th")?.click(); // the corner cell: whole worksheet, active cell A1
+    },
   );
 
   /*
@@ -931,8 +961,26 @@ export const SpreadSheetComp = React.memo(function SpreadSheetComp({
     />
   ), [columns, viewData, onChange, onSelect, onActivate, onBlur]);
 
+  /*
+   * CA-41: Ctrl+A / Cmd+A presses the grid's corner cell (the library's own "select the whole worksheet"). Not while a cell is being
+   * edited (an input, where Ctrl+A keeps selecting the text) and not with Shift or Alt. Taken in the capture phase and stopped, so the
+   * library never sees an "a" key press on the active cell.
+   */
+  const selectAllOnShortcut = React.useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!SELECT_ALL_SHORTCUT) return;
+    if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== "a") return;
+    const target = event.target;
+    if (target instanceof HTMLElement
+      && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
+    const corner = gridRef.current?.querySelector<HTMLElement>("table tr th");
+    if (!corner) return;
+    event.preventDefault();
+    event.stopPropagation();
+    corner.click();
+  }, []);
+
   return (
-    <div ref={gridRef} style={{ height: "100%", width: "100%", overflow: "auto" }}>
+    <div ref={gridRef} onKeyDownCapture={selectAllOnShortcut} style={{ height: "100%", width: "100%", overflow: "auto" }}>
       <RowWindowContext.Provider value={windowContext}>{grid}</RowWindowContext.Provider>
     </div>
   );

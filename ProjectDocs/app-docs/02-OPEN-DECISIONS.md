@@ -9430,3 +9430,34 @@ The PCF keeps a row only when its description is filled (`sanitizeSpreadsheetDat
 ### 4. Questions for the product owner
 1. Should the sheet accept inactive sub-accounts at all? DEV has 392 contracts under the inactive `80000_0` (and mapped but inactive `81000_0`, `81000_1`, `85002_0`), none of which the sheet shows. The canvas's own two loads disagree (`Capex Costs Screen.pa.yaml` 1033 has no Status filter, 18946 has `Status = Active`).
 2. Is one message for "inactive, unknown or another category" enough, or should the app tell them apart (it needs a read of the inactive chart rows)?
+
+## D170 — Add Costs from Table: Ctrl+A selects the whole worksheet (3 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
+
+**Status:** implemented in the working tree (uncommitted), NOT product-approved, NOT run on DEV. Bug CA-41 in `01-BUGS-FOUND.md`; file 13.
+**Reported by:** the product owner (3 Dec 2026), on DEV: after copying the sheet's data to Excel, changing it there, and pasting the complete rows back (Ctrl+A used), not all rows were pasted before any Save, only those up to the last change. It looks like CA-34 (D166), whose fix is deployed; the CA-34 cut-off did not reproduce.
+
+### 1. What the PCF does (SOURCE DEFECT)
+react-spreadsheet 0.9.5 has no select-all shortcut; the library writes a paste at its active cell. Only the corner cell sets A1 as active and selects the worksheet (the case CA-34 handles). A user who presses Ctrl+A after clicking a cell gets no selection change, and the paste starts at the clicked cell: 26 to 33 rows for a 25-row table, 21 to 23 rows in the wrong place, read-only label rows keeping their old values.
+
+### 2. What this app does now (DIVERGENCE)
+- Ctrl+A / Cmd+A in the grid presses the corner cell (`selectAllOnShortcut`, a capture-phase `keydown` on the grid wrapper), so the next paste is the whole-worksheet paste of D166. Skipped while a cell is being edited (INPUT, TEXTAREA, SELECT, contenteditable), with Shift or Alt, and for any other key. The key press is stopped, so the library never starts editing the active cell with an "a". `SELECT_ALL_SHORTCUT` (`SpreadSheet.tsx`, `true`) is the rollback.
+- Tests UT-ADDCOST-SELALL-001..004 (jsdom; 001 and 002 fail with the switch `false`), plus a throwaway real-Chromium replay (not committed): 8 Ctrl+A scenarios with 0 differing rows, 4 of them differing before.
+
+### 3. Questions for the product owner
+1. **Built after the end-to-end test (3 Dec 2026, second part):** a table pasted WITH its header row (its first line starts with the sheet's first three header cells) selects the whole worksheet first, wherever the user clicked, and so also when the row numbers were selected from the first DATA row (`startsWithTableHeader`, `HEADER_LED_PASTE_SELECTS_WORKSHEET`, `pasteTrim.ts` / `SpreadSheet.tsx`; UT-ADDCOST-PASTE-040..042, UT-ADDCOST-SELALL-005, 006). Rows without a header still go to the clicked cell. Is that the wanted rule?
+2. (answered by 1.)
+3. If the report still occurs after this change, what exactly is clicked and pressed before the paste, and how many rows does the grid show afterwards?
+
+## D171 — Add Costs from Table: a row without a description does not split a sub-account (3 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
+
+**Status:** implemented in the working tree (uncommitted), NOT product-approved, NOT run on DEV. Bug CA-42 in `01-BUGS-FOUND.md`; file 13.
+**Found by:** the end-to-end test of 3 Dec 2026 (a real Excel round trip through the real screen over the live chart and mapping of VSBCloud_Dev, 57 scenarios): with "Cost description required" (D168) in place, clearing one description, or adding a row without one, also gave "<sub-account> is duplicated. Please ensure it is unique."
+
+### 1. What the PCF does (SOURCE DEFECT)
+`sanitizeSpreadsheetData` bumps its `Row_ID` group counter at an account row, a sub-account row AND at every row with an empty description (`col2.value.length === 0`), then drops that row. The contracts after it get another `Row_ID` than the ones before it, so one sub-account (the same uniqueId and year) looks like it sits at two places and `validateDuplicateSubaccounts` (canvas `locDuplicateSubaccounts`) reports it. The canvas shows the same line for a blank line inside a sub-account's block.
+
+### 2. What this app does now (DIVERGENCE)
+Only an account or sub-account row starts a group. A row without a description is still dropped from the save payload and is reported by D168's check. A sub-account that REALLY sits at two places (its label row twice) is still reported. `BLANK_ROW_STARTS_NEW_GROUP` (`SpreadSheet.tsx`, `false`; `true` is the PCF) is the rollback. Tests UT-ADDCOST-ROWGROUP-001..004 (001..003 fail with the switch `true`).
+
+### 3. Questions for the product owner
+1. None beyond D168 §3: the line "is duplicated" for a blank row was a side effect, not a rule anyone asked for.
