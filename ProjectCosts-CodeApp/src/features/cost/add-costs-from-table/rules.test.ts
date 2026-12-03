@@ -453,7 +453,7 @@ describe("Cost Paid By validation and notices (CA-38)", () => {
     expect(notices.map((e) => e.message)).toEqual([
       `${uniqueId(rows[0] as SheetRow)} - New one${ADDCOST_MSG.costPaidByDiffers("DevCo", "SPV")}`,
     ]);
-    expect(notices[0]?.message).toContain("the DevCo/SPV mapping of this sub-account says SPV");
+    expect(notices[0]?.message).toContain("instead of the standard value SPV");
     // The sheet is still writable: the notice is not part of validateSheet.
     expect(validateSheet(rows)).toEqual([]);
     expect(sheetIsWritable(validateSheet(rows))).toBe(true);
@@ -485,7 +485,7 @@ describe("Cost Paid By validation and notices (CA-38)", () => {
       "80001_0 - Additional WTG / PV Costs - 4", "80001_0 - Additional WTG / PV Costs - 5", "80001_0 - Additional WTG / PV Costs - 7",
       "80001_0 - Additional WTG / PV Costs - 72", "80001_0 - Additional WTG / PV Costs - 9", "80001_0 - Additional WTG / PV Costs - 91",
     ]);
-    expect(notices.every((e) => e.message.includes("Cost Paid By is DevCo, but the DevCo/SPV mapping of this sub-account says SPV"))).toBe(true);
+    expect(notices.every((e) => e.message.includes("Cost Paid By is set to DevCo instead of the standard value SPV. This may impact liquidity planning."))).toBe(true);
     expect(validateSheet(rows.map((r) => ({ ...r, months: [5, ...emptyMonths().slice(1)] })))).toEqual([]); // still no error: Save stays possible
   });
 

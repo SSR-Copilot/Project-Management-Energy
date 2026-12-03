@@ -599,7 +599,7 @@ export default function AddCostsFromTableScreen() {
             <button type="button" className="canvas-fold canvas-warning-title" aria-expanded={warningsOpen} aria-controls="add-costs-warnings-list"
               aria-label="Warnings" data-testid="add-costs-warnings-toggle" onClick={() => setWarningsOpen((o) => !o)}>
               <Warning16Regular aria-hidden="true" />
-              <span>{`${warnings.length} warning(s) (they do not block Save):`}</span>
+              <span>{`${warnings.length} warning(s) – these do not prevent saving`}</span>
               <ExpandChevron open={warningsOpen} />
             </button>
             {warningsOpen ? (

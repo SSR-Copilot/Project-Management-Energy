@@ -512,10 +512,10 @@ describe("Add Cost from Table — all years, deferred read-back", () => {
   it("UT-ADDCOST-CPB-010 a stored DevCo contract under an SPV-mapped sub-account shows its warning as the sheet opens, and Save stays enabled", async () => {
     sheet = { data: { ...freshData(), payerDefaults: new Map([["sub-1", "SPV"]]) }, isFetching: false };
     renderScreen();
-    const line = "80000_0 - Turbine - My Cost : Cost Paid By is DevCo, but the DevCo/SPV mapping of this sub-account says SPV. "
-      + "This will influence the liquidity planning and BoP.";
+    const line = "80000_0 - Turbine - My Cost : Cost Paid By is set to DevCo instead of the standard value SPV. "
+      + "This may impact liquidity planning.";
     expect(await screen.findByText(line)).toBeTruthy();
-    expect(screen.getByText(/1 warning\(s\) \(they do not block Save\):/)).toBeTruthy();
+    expect(screen.getByText("1 warning(s) – these do not prevent saving")).toBeTruthy();
     expect(validationBanner()).toBeNull(); // not an error
     expect(saveButton()).toHaveProperty("disabled", false);
     // A warning, not an error: its own style class, role "status" (the errors are role "alert"), and no "notice" wording left.
@@ -529,7 +529,7 @@ describe("Add Cost from Table — all years, deferred read-back", () => {
   it("UT-ADDCOST-CPB-012 (CA-44) a mismatch warning never blocks Save, a missing description (an error) does: only the error disables it", async () => {
     sheet = { data: { ...freshData(), payerDefaults: new Map([["sub-1", "SPV"]]) }, isFetching: false };
     renderScreen();
-    const warning = /1 warning\(s\) \(they do not block Save\):/;
+    const warning = /1 warning\(s\) – these do not prevent saving/;
     expect(await screen.findByText(warning)).toBeTruthy();
     expect(saveButton()).toHaveProperty("disabled", false); // the mismatch alone: Save is possible
     editCell(2, ""); // the Cost Description cleared
@@ -610,7 +610,7 @@ describe("Add Cost from Table — all years, deferred read-back", () => {
     click(WARN);
     expect(screen.queryByTestId(WARN_LIST)).toBeNull();
     expect(screen.getByTestId(WARN).getAttribute("aria-expanded")).toBe("false");
-    expect(screen.getByText(/1 warning\(s\) \(they do not block Save\):/)).toBeTruthy();
+    expect(screen.getByText(/1 warning\(s\) – these do not prevent saving/)).toBeTruthy();
     expect(screen.getByTestId(ERR).getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByTestId(ERR_LIST)).toBeTruthy();
     click(ERR); // both folded at once is fine

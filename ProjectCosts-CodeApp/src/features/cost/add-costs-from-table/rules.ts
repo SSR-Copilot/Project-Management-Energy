@@ -116,8 +116,7 @@ export const ADDCOST_MSG = {
    * and about half of the contracts stored in DEV already differ from the mapping.
    */
   costPaidByDiffers: (value: string, mapped: string) =>
-    ` : Cost Paid By is ${value}, but the DevCo/SPV mapping of this sub-account says ${mapped}. `
-    + "This will influence the liquidity planning and BoP.",
+    ` : Cost Paid By is set to ${value} instead of the standard value ${mapped}. This may impact liquidity planning.`,
   /**
    * NEW — no canvas equivalent (CA-39, 3 Dec 2026): a contract row with no Cost Description. The canvas and the PCF drop such a
    * row silently (`sanitizeSpreadsheetData`), so it was neither saved nor reported. Same shape as the other lines:
