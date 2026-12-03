@@ -9257,6 +9257,17 @@ The rest of the checklist ran as in §7: `npm ci` exit 0; `check:power` 96 regis
 **WAIVED: step 5, the local smoke test with `pac code run`**, for the reason in §7 (it needs a signed-in browser). The check on DEV is by a person, in the Add Costs from Table sheet of a CAPEX/DEVEX category: (1) click a contract row of a sub-account, press Add Row twice: both new rows sit under that sub-account and carry its Cost Paid By (SPV for 80001_0, DevCo for 81002_x); (2) paste a table with blank, valid and invalid Cost Paid By: blanks are filled from the mapping, valid values are kept, an invalid one such as "Dev Co" stays blank with its own validation line naming the sub-account and the contract; (3) paste DevCo under an SPV-mapped sub-account: a notice appears, Save stays enabled; (4) open a sheet of a project whose stored contracts differ from the mapping: no notices; (5) General Data: the duplicate-shareholder error as in Tanya's change.
 - **Rollback, if a check fails:** push `d314a02` the same way (DEV's previous build, published 02.12.2026 12:04).
 
+### 22. DEV push of `cf75445` ("Cost description required", CA-39 / D168), local smoke test AND the canvas-identity gate waived (3 Dec 2026)
+
+`cf75445` is `d714f58` (documentation only on top of `7819a07`, section 21) plus CA-39 / D168: a contract row with no Cost Description (an Add Row row, a pasted row, or an existing contract whose description was cleared) is reported as `<number - name> : Cost description required.` in the validation list as the sheet changes and on Save, and blocks Save; clearing an existing contract's description no longer lets the next Save delete it; the Cost Paid By notice memo keys on the loaded contracts (lint). UT-ADDCOST-DESC-001..007, 010..014; `01-BUGS-FOUND.md` CA-39, file 13. It is on `RounakDev1` and `master` in GitHub (local and online, fast-forward). Azure `develop` stays at `9415214` (the snapshot of `7819a07`): it was not asked for this time and holds the code only. It was pushed to VSBCloud_Dev from a scratch worktree at that commit with `npx -y @microsoft/power-apps-cli@1.3.0 app push --non-interactive` (exit 0, one push); `lastpublishtime` of the app (`807a2fba-665c-40f3-b158-ffe822aa7da4`) reads 03.12.2026 13:12.
+
+**WAIVED, as in sections 18 to 21: the canvas-identity gate, so `npm run verify` is RED on this tree.** Exactly the two findings of commit `3a829a1` (Tanya Amera): UT-CANVASID-001 and UT-CANVASID-002 (`pm/revenues/Screen.tsx` `tgl_ProjectRevenues_ConsiderNegativePrices_TooltipTarget`, `pm/checklist/Screen.tsx` `ico_Checklist_DisplayProject_Body_Content_ListRow_ApprovalMode`). The full test run was 8,459 passed and 2 failed (those two), on the working tree and in the clean worktree; the build is green.
+
+The rest of the checklist ran as in §7: `npm ci` exit 0; `check:power` 96 registered, 0 problems; typecheck, lint and the control-label gate clean; `knip@5` 41 unused files and the same 2 unlisted dependencies; the duplicate check found only the three waived `*MultipleModel.ts` stubs and the three canvas-drift fixtures; `pac auth list`, `pac org who` and `power.config.json` name VSBCloud_Dev (`be41add6-6f60-ebb0-9c73-2480d6bc615d`); `power.config.json` changed in line endings only (restored). The E2E parity suite was offered and declined.
+
+**WAIVED: step 5, the local smoke test with `pac code run`** (it needs a signed-in browser). The check on DEV is by a person, in the Add Costs from Table sheet: (1) press Add Row: the line "<sub-account> : Cost description required." appears about a second later and Save is disabled; type a description and it goes; (2) clear the description of an existing contract: the line appears, Save is refused, the contract is NOT deleted; type it back; (3) a freshly opened sheet shows no such line; (4) a fully empty row shows none.
+- **Rollback, if a check fails:** push `7819a07` the same way (DEV's previous build, published 02.12.2026 17:59).
+
 ## D165 — Dataverse and network performance programme: one retry layer, integrity guards and request savings, all behind switches (25 Nov 2026; number PROVISIONAL, may be renumbered at merge)
 
 **Status:** implemented on branch `feature/dataverse-network-performance-optimization` (worktree `Project-Management-Energy-WorkDev1-DataverseOptimization`, from `origin/RounakDev1` at `30afece`), committed locally (`6952b4d`, `3da4143`, `755fe7a` and a documentation commit), NOT pushed. NOT product-approved. NOT run on DEV, and no runtime request or latency baseline exists yet (every request count below is estimated from code or asserted in a unit test). `npm run verify`: exit 0 on an idle machine (25 Nov 2026): 96 data sources registered, 0 problems; typecheck, lint, control-label and canvas-identity gates, 491 test files and 8,273 tests pass (15 skipped, 3 todo), build OK.
@@ -9385,7 +9396,7 @@ Result: pasting a table over its earlier version with ONE contract changed keeps
 
 ## D168 — Add Costs from Table: "Cost description required" for a row without a description (3 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
 
-**Status:** implemented in the working tree (uncommitted), NOT product-approved, NOT run on DEV. Bug CA-39 in `01-BUGS-FOUND.md`; file 13.
+**Status:** implemented, merged to `master` and on DEV since 03.12.2026 13:12 (section 22 of D164's record), NOT product-approved, NOT seen in a browser. Bug CA-39 in `01-BUGS-FOUND.md`; file 13.
 **Reported by:** the product owner. A row added in the sheet, or an existing row without a Description, gave no validation in real time; the message "Cost description required" was asked for, consistent with the other validation messages.
 
 ### 1. What the canvas / PCF does (SOURCE DEFECT)
@@ -9401,3 +9412,21 @@ The PCF keeps a row only when its description is filled (`sanitizeSpreadsheetDat
 1. Should a row with every cell empty (a blank line after Add Row, nothing typed) also be reported, or stay a harmless blank line as now?
 2. One line per sub-account (as the other validations) or one per row?
 3. Is refusing Save for a cleared description of an existing contract wanted, given that the canvas deleted the contract?
+
+## D169 — Add Costs from Table: a sub-account the sheet does not hold gets its own message (3 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
+
+**Status:** implemented in the working tree (uncommitted), NOT product-approved, NOT run on DEV. Bug CA-40 in `01-BUGS-FOUND.md`; file 13.
+**Reported by:** the product owner (3 Dec 2026), with the pasted two-account table and its messages: an error about 80000_0 saying "Cost entered below Account instead of Sub-Account", and notices for 80001_0 only.
+
+### 1. What the canvas does (SOURCE DEFECT, message only)
+`colNonExistingSubaccountsPCF` = the distinct `UniqueID` of the rows with `IsBlank(SubAccountID)`; each gets "Cost entered below Account instead of Sub-Account." (`Add Costs from Table.pa.yaml` line 30). The same text covers a cost typed under an account row and a row under a sub-account the sheet's list does not hold.
+
+### 2. Why it showed in DEV
+`80000_0` is inactive in VSBCloud_Dev (read 2 Dec 2026), and the sheet loads active sub-accounts only (`capexChart.ts`, `filter: ACTIVE`), so the pasted rows had no sub-account id. The notices of D167 need the mapping of a loaded sub-account, so none were made for it (correct, the rows are refused).
+
+### 3. What this app does now (DIVERGENCE)
+`validateCostOnAccount` words a row without a sub-account id by its number: `digits_digits` (a sub-account) gives `<number - name> : Sub-account not found in this category or inactive. Please remove its rows.` (`ADDCOST_MSG.subAccountUnavailable`); anything else (an account number) keeps the canvas text (`costOnAccount`). Both refuse Save, once per sub-account. `UNAVAILABLE_SUBACCOUNT_OWN_MESSAGE` (`rules.ts`, `true`) restores the canvas text. Tests UT-ADDCOST-SUBUNAVAIL-001..003, 010 (001..003 and 010 fail with the switch `false`).
+
+### 4. Questions for the product owner
+1. Should the sheet accept inactive sub-accounts at all? DEV has 392 contracts under the inactive `80000_0` (and mapped but inactive `81000_0`, `81000_1`, `85002_0`), none of which the sheet shows. The canvas's own two loads disagree (`Capex Costs Screen.pa.yaml` 1033 has no Status filter, 18946 has `Status = Active`).
+2. Is one message for "inactive, unknown or another category" enough, or should the app tell them apart (it needs a read of the inactive chart rows)?

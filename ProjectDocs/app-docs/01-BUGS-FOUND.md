@@ -1654,6 +1654,17 @@ in the running app: the computed weight of each field above (600), and of the re
 
 **Not changed:** the six canvas validations and their texts; a row with every cell empty (still a blank line); what Save sends. **Needs a look in the running app:** Add Row then look at the list; clear an existing description; type it back.
 
+### CA-40 · Add Costs from Table: a pasted sub-account the sheet does not hold is reported as "Cost entered below Account instead of Sub-Account" (reported 3 Dec 2026, fixed the same day, uncommitted)
+
+**Reported by the product owner, with a screenshot and the messages.** Pasting the stakeholders' two-account table (80000 and 80001, ten contracts each, all Cost Paid By DevCo) gave one validation error, "80000_0 - Turbine / PV Supply Agreement: Cost entered below Account instead of Sub-Account.", and ten notices, all for 80001_0 and none for 80000_0.
+
+**Cause (a canvas message defect the code app inherited; the data makes it visible).** The rows of `80000_0` ARE under a sub-account. But `80000_0` is **inactive in VSBCloud_Dev** (so are `80000`, `81000_0`, `81000_1`, `85002_0`; read 2 Dec 2026), and the sheet loads the ACTIVE sub-accounts of its category only (`loadCapexChartRows`, `filter: ACTIVE`). The paste's rows match no loaded sub-account, so `subAccountId` is null. The canvas treats every such row alike (`colNonExistingSubaccountsPCF` = `IsBlank(SubAccountID)`, `Add Costs from Table.pa.yaml` line 30) and gives it the one text "Cost entered below Account instead of Sub-Account.", which is right for a cost under an ACCOUNT row (`80000`) and wrong for a row under a sub-account the sheet does not hold: an inactive one, an unknown one, or one of another category.
+**The missing notices are the same cause:** the Cost Paid By mapping is read per loaded sub-account (`payerDefaultsByNumber`), so `80000_0` has none; its rows cannot be saved anyway. The ten notices for `80001_0` are correct (mapped SPV, pasted DevCo; CA-38).
+
+**Fixed (3 Dec 2026), D169.** `validateCostOnAccount` tells the two apart by the number's shape (a sub-account number is `digits_digits`, an account number has no `_`): a sub-account the sheet does not hold now says `80000_0 - Turbine / PV Supply Agreement : Sub-account not found in this category or inactive. Please remove its rows.` (once per sub-account, in the validation list, blocks Save as before); an account number keeps the canvas text. `UNAVAILABLE_SUBACCOUNT_OWN_MESSAGE` (`rules.ts`, `true`) is the way back to the canvas text. Tests UT-ADDCOST-SUBUNAVAIL-001..003 and 010 (the stakeholders' paste end to end: one error and ten notices, none about "below Account"); UT-ADDCOST-006 now uses an account number (it had used a sub-account number).
+
+**Not changed:** whether the sheet should accept inactive sub-accounts at all (DEV holds 392 contracts under the inactive `80000_0`, which the sheet does not show); the canvas rows cannot say which of the three reasons applies, and neither can this app (it only reads active rows). **Needs a look in the running app:** paste the table again and read the validation list.
+
 ---
 
 ## Verification notes

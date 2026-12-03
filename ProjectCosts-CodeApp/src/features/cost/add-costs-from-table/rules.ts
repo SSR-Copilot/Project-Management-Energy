@@ -95,6 +95,12 @@ export interface ValidationError {
 export const ADDCOST_MSG = {
   duplicateSubaccount: " is duplicated. Please ensure it is unique.",
   costOnAccount: ": Cost entered below Account instead of Sub-Account.",
+  /**
+   * NEW — no canvas equivalent (CA-40, 3 Dec 2026): a pasted or typed sub-account (a number like `80000_0`) that the sheet does not
+   * hold, because it is inactive, unknown or in another category. The canvas gives such a row the `costOnAccount` text above
+   * (`IsBlank(SubAccountID)`), which blames the user for entering a cost "below Account" when the row is under a sub-account.
+   */
+  subAccountUnavailable: " : Sub-account not found in this category or inactive. Please remove its rows.",
   duplicateContract:
     " :- There cannot be two contracts with the same name under the same sub-account.",
   missingMetadata: " : Please fill out the missing cost information.",
@@ -583,11 +589,34 @@ function rowsInGroupsWithManyIds(
   return rows.filter((_, i) => firstId.get(keys[i] as string) === MANY);
 }
 
-/** Validation 2 — a cost typed on an ACCOUNT row rather than a sub-account. */
+/**
+ * CA-40: `false` is the canvas, which gives every row without a sub-account id the "below Account" text. `true` gives a
+ * sub-account's own number (`80000_0`) the `subAccountUnavailable` text instead. The rollback.
+ */
+export const UNAVAILABLE_SUBACCOUNT_OWN_MESSAGE = true;
+
+/** A sub-account number as the chart writes it: the account's number, `_`, a sequence (`80000_0`, `80003_02`). */
+const SUBACCOUNT_NUMBER = /^\d+_\d+$/;
+
+/**
+ * Validation 2 — a row the sheet cannot tie to a sub-account (canvas `colNonExistingSubaccountsPCF`: `IsBlank(SubAccountID)`).
+ *
+ * The canvas words every such row "Cost entered below Account instead of Sub-Account.". That is right for a cost typed under an
+ * ACCOUNT row (`80000`); it is wrong for a row that sits under a sub-account the sheet does not hold: an INACTIVE one, an unknown
+ * one, or one of another category (the sheet loads the active sub-accounts of its own category only). Pasting a table that has
+ * `80000_0` while that sub-account is inactive in DEV said "below Account" for rows that were under `80000_0` (CA-40). Such a row
+ * now says so (`subAccountUnavailable`); an account number keeps the canvas text. The rows are refused either way.
+ */
 export function validateCostOnAccount(rows: readonly SheetRow[]): ValidationError[] {
   return rows
     .filter((r) => r.subAccountId === null)
-    .map((r) => ({ ...key(r), message: `${uniqueId(r)}${ADDCOST_MSG.costOnAccount}` }));
+    .map((r) => {
+      const unavailable = UNAVAILABLE_SUBACCOUNT_OWN_MESSAGE && SUBACCOUNT_NUMBER.test(r.accountNumber.trim());
+      return {
+        ...key(r),
+        message: `${uniqueId(r)}${unavailable ? ADDCOST_MSG.subAccountUnavailable : ADDCOST_MSG.costOnAccount}`,
+      };
+    });
 }
 
 /**

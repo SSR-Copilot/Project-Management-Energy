@@ -1114,6 +1114,12 @@ The user: "scan whole application settings … not same as canvas". Each screen 
 | Add Costs from Table (CAPEX / DEVEX) | A contract row with no Cost Description (an Add Row row, a pasted row, or an existing contract whose description was cleared) is reported in the validation list as `<number - name> : Cost description required.`, about 200 ms after the grid settles and again on Save, and blocks Save like every validation. The canvas and the PCF dropped such a row silently, so it was neither saved nor reported. A row with every cell empty is still a blank line. UT-ADDCOST-DESC-001..007, 010..014 | **fixed** (new, no canvas equivalent; not seen in a browser) |
 | Add Costs from Table | Clearing the description of an EXISTING contract no longer makes the next Save delete that contract and its cost history (the row left the read-back and was read as "removed"); Save is refused until a description is typed or the row is deleted. Same tests | **fixed** (safety guard; DIVERGENCE from the canvas, which deleted it) |
 
+## Add Costs from Table: a sub-account the sheet does not hold is named as such (3 Dec 2026, CA-40, D169) — fixed, awaiting approval
+
+| Screen | Change | Status |
+|---|---|---|
+| Add Costs from Table (CAPEX / DEVEX) | A pasted or typed row under a sub-account the sheet does not hold (inactive, unknown, or of another category) now says `<number - name> : Sub-account not found in this category or inactive. Please remove its rows.` The canvas gave every row without a sub-account id the text "Cost entered below Account instead of Sub-Account.", which blamed the user for a cost "below Account" when the row sat under `80000_0`. An ACCOUNT number (no `_`) keeps the canvas text. UT-ADDCOST-SUBUNAVAIL-001..003, 010 | **fixed** (DIVERGENCE from the canvas message; `UNAVAILABLE_SUBACCOUNT_OWN_MESSAGE` is the way back; not seen in a browser) |
+
 ## Round: a half hidden by a binary representation error rounds up, as the canvas (25 Nov 2026) — reproduced
 
 | Screen | Change | Status |

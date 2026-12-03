@@ -8,7 +8,9 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render } from "@testing-library/react";
-import { SpreadSheetComp, type SheetGrid } from "./SpreadSheet";
+import { SpreadSheetComp, gridToJson, type SheetGrid } from "./SpreadSheet";
+import { outputRowsToSheetRows } from "./adapter";
+import { validateSheet, warnCostPaidByDiffers } from "../rules";
 
 const props = { addRowToken: 0, deleteRowToken: 0, copyTableToken: 0 };
 const mapping = new Map([["80000_0", "SPV"], ["81001_0", "DevCo"]]);
@@ -42,6 +44,35 @@ describe("Add Row keeps the sub-account (CA-38)", () => {
     expect(column2(after)).toEqual(["Cost Description", "*Account*", "", "Alpha", "", "", "*Account*", "", "Gamma"]);
     expect(column3(after).slice(3, 6)).toEqual(["SPV", "SPV", "SPV"]);
     expect(column3(after).slice(6)).toEqual(["", "", "DevCo"]);
+  });
+});
+
+/*
+ * CA-40, the stakeholders' paste: two accounts of ten contracts each, every Cost Paid By DevCo. 80000_0 is INACTIVE in DEV, so the
+ * sheet does not hold it; 80001_0 is active and mapped SPV. The read-back and the checks, as the screen runs them.
+ */
+describe("a pasted table with an unavailable sub-account (CA-40)", () => {
+  const months = (v: string) => ["", ...Array.from({ length: 2 }, () => v)];
+  const table = (): SheetGrid => {
+    const rows: string[][] = [["Account Number", "Account Name", "Cost Description", "Cost Paid By", "Depreciation", "Apply VAT", "01/2025", "02/2025", "03/2025"]];
+    for (const [number, name] of [["80000", "Turbine / PV Supply Agreement"], ["80001", "Additional WTG / PV Costs"]] as const) {
+      rows.push([number, name, "*Account*", "", "", "", "", "", ""]);
+      rows.push([`${number}_0`, name, "", "", "", "", "", "", ""]);
+      for (let c = 1; c <= 10; c += 1) rows.push(["", "", String(c), "DevCo", "Yes", "No", "1388", ...months("1388").slice(1)]);
+    }
+    return rows.map((r) => r.map((value) => ({ value })));
+  };
+  const loaded = [{ id: "sub-1", number: "80001_0", name: "Additional WTG / PV Costs" }]; // 80000_0 is not in the list
+  // As the screen builds it (`payerDefaultsByNumber`): the mapping of the sub-accounts the sheet holds.
+  const mapped = new Map([["80001_0", "SPV"]]);
+
+  it("UT-ADDCOST-SUBUNAVAIL-010 one clear error for the unavailable sub-account, none about 'below Account', and notices only for the loaded one", () => {
+    const rows = outputRowsToSheetRows(gridToJson(table(), "2025"), loaded, []);
+    const errors = validateSheet(rows).map((e) => e.message);
+    expect(errors).toEqual(["80000_0 - Turbine / PV Supply Agreement : Sub-account not found in this category or inactive. Please remove its rows."]);
+    const notices = warnCostPaidByDiffers(rows, mapped, []);
+    expect(notices).toHaveLength(10);
+    expect(notices.every((n) => n.message.startsWith("80001_0 - Additional WTG / PV Costs - "))).toBe(true);
   });
 });
 

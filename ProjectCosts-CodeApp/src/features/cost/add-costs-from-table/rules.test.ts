@@ -253,10 +253,34 @@ describe("validateDuplicateSubaccounts", () => {
 
 describe("validateCostOnAccount", () => {
   it("UT-ADDCOST-006 rejects a cost typed on an ACCOUNT row", () => {
-    const errors = validateCostOnAccount([row({ subAccountId: null })]);
+    // An account number has no `_`: `80000`, not `80000_0` (CA-40: a sub-account number is another case, below).
+    const errors = validateCostOnAccount([row({ accountNumber: "80000", subAccountId: null })]);
     expect(errors).toHaveLength(1);
     expect(errors[0]?.message).toContain(ADDCOST_MSG.costOnAccount);
     expect(validateCostOnAccount([row()])).toHaveLength(0);
+  });
+
+  it("UT-ADDCOST-SUBUNAVAIL-001 a row under a sub-account the sheet does not hold says so, not 'below Account' (CA-40)", () => {
+    const errors = validateCostOnAccount([row({ accountNumber: "80000_0", accountName: "Turbine", subAccountId: null })]);
+    expect(errors.map((e) => e.message)).toEqual(["80000_0 - Turbine : Sub-account not found in this category or inactive. Please remove its rows."]);
+    expect(errors[0]?.message).not.toContain("below Account");
+  });
+
+  it("UT-ADDCOST-SUBUNAVAIL-002 the sub-account number shapes of the chart, and an account number, are told apart", () => {
+    const text = (n: string) => validateCostOnAccount([row({ accountNumber: n, subAccountId: null })])[0]?.message ?? "";
+    for (const n of ["80000_0", "80003_02", " 81000_1 "]) expect(text(n), n).toContain(ADDCOST_MSG.subAccountUnavailable);
+    for (const n of ["80000", "10001", "", "Turbine", "80000_"]) expect(text(n), n).toContain(ADDCOST_MSG.costOnAccount);
+  });
+
+  it("UT-ADDCOST-SUBUNAVAIL-003 one line per sub-account for any number of rows, and a resolved sub-account gives none", () => {
+    const rows = [
+      row({ rowId: "a", description: "1", accountNumber: "80000_0", subAccountId: null }),
+      row({ rowId: "a", description: "2", accountNumber: "80000_0", subAccountId: null }),
+      row({ rowId: "b", description: "1", accountNumber: "80001_0", subAccountId: "sub-2" }),
+    ];
+    expect(validateSheet(rows.map((r) => ({ ...r, months: [5, ...emptyMonths().slice(1)] }))).map((e) => e.message)
+      .filter((m) => m.includes("Sub-account not found"))).toHaveLength(1);
+    expect(validateCostOnAccount([rows[2] as SheetRow])).toEqual([]);
   });
 });
 
