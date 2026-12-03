@@ -9268,6 +9268,17 @@ The rest of the checklist ran as in §7: `npm ci` exit 0; `check:power` 96 regis
 **WAIVED: step 5, the local smoke test with `pac code run`** (it needs a signed-in browser). The check on DEV is by a person, in the Add Costs from Table sheet: (1) press Add Row: the line "<sub-account> : Cost description required." appears about a second later and Save is disabled; type a description and it goes; (2) clear the description of an existing contract: the line appears, Save is refused, the contract is NOT deleted; type it back; (3) a freshly opened sheet shows no such line; (4) a fully empty row shows none.
 - **Rollback, if a check fails:** push `7819a07` the same way (DEV's previous build, published 02.12.2026 17:59).
 
+### 23. DEV push of `4af401f` (Ctrl+A and header-led pastes select the whole sheet, CA-41; a row without a description no longer splits a sub-account, CA-42; and, not deployed before, the unavailable-sub-account message, CA-40), local smoke test AND the canvas-identity gate waived (3 Dec 2026)
+
+`4af401f` is `cf75445` (section 22) plus `f2cf19c` (CA-40 / D169: a pasted sub-account the sheet does not hold says "Sub-account not found in this category or inactive. Please remove its rows."; it was on `master` but not yet on DEV) plus CA-41 / D170 and CA-42 / D171 (`SpreadSheet.tsx`, `pasteTrim.ts`: Ctrl+A / Cmd+A presses the grid's corner cell; a pasted text whose first line starts with the sheet's first three header cells selects the whole worksheet first; only an account or sub-account row starts a `Row_ID` group, so a row without a description no longer produces "is duplicated"; UT-ADDCOST-SELALL-001..006, PASTE-040..042, ROWGROUP-001..004, SUBUNAVAIL-001..003 and 010). It is on `RounakDev1` and `master` in GitHub (local and online, fast-forward). Azure `develop` stays at `58e6969` (the snapshot of `f2cf19c`): it was not asked for this time and the CA-41 / CA-42 code is not mirrored there. It was pushed to VSBCloud_Dev from a scratch worktree at that commit with `npx -y @microsoft/power-apps-cli@1.3.0 app push --non-interactive` (exit 0, one push); `lastpublishtime` of the app (`807a2fba-665c-40f3-b158-ffe822aa7da4`) reads 03.12.2026 15:31.
+
+**WAIVED, as in sections 18 to 22: the canvas-identity gate, so `npm run verify` is RED on this tree.** Exactly the two findings of commit `3a829a1` (Tanya Amera): UT-CANVASID-001 and UT-CANVASID-002. The full test run was 8,476 passed and 2 failed (those two), on the working tree and in the clean worktree; the build is green.
+
+The rest of the checklist ran as in §7: `npm ci` exit 0; `check:power` 96 registered, 0 problems; typecheck, lint and the control-label gate clean; `knip@5` 41 unused files and the same 2 unlisted dependencies; the duplicate check found only the three waived `*MultipleModel.ts` stubs and the three canvas-drift fixtures; `pac auth list`, `pac org who` and `power.config.json` name VSBCloud_Dev (`be41add6-6f60-ebb0-9c73-2480d6bc615d`); `power.config.json` changed in line endings only (restored). The E2E parity suite (Canvas vs Code) was offered and declined. **Before the push, an end-to-end test ran the real screen in Chromium over the live active chart and mapping of VSBCloud_Dev (read through the pac profile) with a real Excel workbook driven through COM: 57 scenarios, 55 pass; the other two are the open D166 question (`A-SHORTER`) and a page-load timeout that passes alone.** About 40 save and persistence cases of the catalogue were not run (they need a Dataverse write from the real app).
+
+**WAIVED: step 5, the local smoke test with `pac code run`** (it needs a signed-in browser). The check on DEV is by a person, in the Add Costs from Table sheet: (1) copy the table to Excel (Copy Table), change a contract, copy the complete rows back; click any cell, press Ctrl+A, paste: every row is there, aligned, and the changed contract shows its new value; (2) the same after clicking the corner cell, and after clicking a data cell without Ctrl+A (the table has its header row); (3) add a row, or clear a description: one line "<sub-account> : Cost description required." and no "is duplicated" line; (4) a block for an inactive sub-account (for example 80000_0): "Sub-account not found in this category or inactive."
+- **Rollback, if a check fails:** push `cf75445` the same way (DEV's previous build, published 03.12.2026 13:12).
+
 ## D165 — Dataverse and network performance programme: one retry layer, integrity guards and request savings, all behind switches (25 Nov 2026; number PROVISIONAL, may be renumbered at merge)
 
 **Status:** implemented on branch `feature/dataverse-network-performance-optimization` (worktree `Project-Management-Energy-WorkDev1-DataverseOptimization`, from `origin/RounakDev1` at `30afece`), committed locally (`6952b4d`, `3da4143`, `755fe7a` and a documentation commit), NOT pushed. NOT product-approved. NOT run on DEV, and no runtime request or latency baseline exists yet (every request count below is estimated from code or asserted in a unit test). `npm run verify`: exit 0 on an idle machine (25 Nov 2026): 96 data sources registered, 0 problems; typecheck, lint, control-label and canvas-identity gates, 491 test files and 8,273 tests pass (15 skipped, 3 todo), build OK.
@@ -9385,7 +9396,7 @@ Result: pasting a table over its earlier version with ONE contract changed keeps
 - **Add Row stays put.** The new row becomes the selected row, so the next Add Row or Delete Row acts next to it, under the same sub-account. The PCF forgot the selection, so a second Add Row with no click in between went to the end of the sheet, under the last sub-account, with that sub-account's mapping. `ADD_ROW_FOLLOWS_NEW_ROW` (`SpreadSheet.tsx`, `true`) is the way back to the PCF behaviour. UT-ADDCOST-CPB-010 (fails with the switch `false`).
 - **A paste seeds a blank Cost Paid By.** A contract row a paste brings in with a blank Cost Paid By takes the default of the sub-account it sits under (`seedPastedCostPaidBy`, the same lookup as Add Row, `addRowCostPaidBy`). Only a paste seeds; a row the user leaves blank by hand stays blank. A pasted DevCo or SPV is never replaced. A pasted value that is not DevCo or SPV is not replaced either: the grid blanks it, as before, and the validation names it. UT-ADDCOST-CPB-020..022.
 - **A blank Cost Paid By has its own validation line** (`validateCostPaidBy`, in `validateSheet`, so it blocks Save like every validation): "<number - name> - <contract> : Cost Paid By is missing or is not DevCo or SPV. Please select DevCo or SPV." One line per row. `validateMissingMetadata` keeps the canvas line for Depreciation and Apply VAT only. UT-ADDCOST-CPB-001, 002; UT-ADDCOST-008 updated.
-- **A notice, never a blocker** (`warnCostPaidByDiffers`, shown under the validation list as "N notice(s) (they do not block Save):"): a row whose Cost Paid By differs from the mapping of its sub-account, only when the row is new or the user changed Cost Paid By against the stored contract. A stored contract the user did not touch gives none, so a sheet does not open with hundreds of notices. A sub-account with no mapping, or a blank, gives none. UT-ADDCOST-CPB-003..006.
+- **A notice, never a blocker** (`warnCostPaidByDiffers`, shown under the validation list as "N notice(s) (they do not block Save):"): a row whose Cost Paid By differs from the mapping of its sub-account, only when the row is new or the user changed Cost Paid By against the stored contract. A stored contract the user did not touch gave none, so a sheet did not open with hundreds of notices. **Superseded by D172 (3 Dec 2026): every differing row is noticed now.** A sub-account with no mapping, or a blank, gives none. UT-ADDCOST-CPB-003..006.
 - Not changed: the canvas default of DevCo for a stored contract with no Cost Type (`buildInitialSheet`); the mapping table; nothing writes it.
 
 ### 4. Questions for the product owner
@@ -9415,7 +9426,7 @@ The PCF keeps a row only when its description is filled (`sanitizeSpreadsheetDat
 
 ## D169 — Add Costs from Table: a sub-account the sheet does not hold gets its own message (3 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
 
-**Status:** implemented in the working tree (uncommitted), NOT product-approved, NOT run on DEV. Bug CA-40 in `01-BUGS-FOUND.md`; file 13.
+**Status:** implemented, merged to `master` (`f2cf19c`) and on DEV since 03.12.2026 15:31 (section 23 of D164's record), NOT product-approved, NOT seen in a browser. Bug CA-40 in `01-BUGS-FOUND.md`; file 13.
 **Reported by:** the product owner (3 Dec 2026), with the pasted two-account table and its messages: an error about 80000_0 saying "Cost entered below Account instead of Sub-Account", and notices for 80001_0 only.
 
 ### 1. What the canvas does (SOURCE DEFECT, message only)
@@ -9433,7 +9444,7 @@ The PCF keeps a row only when its description is filled (`sanitizeSpreadsheetDat
 
 ## D170 — Add Costs from Table: Ctrl+A selects the whole worksheet (3 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
 
-**Status:** implemented in the working tree (uncommitted), NOT product-approved, NOT run on DEV. Bug CA-41 in `01-BUGS-FOUND.md`; file 13.
+**Status:** implemented, merged to `master` (`4af401f`) and on DEV since 03.12.2026 15:31 (section 23 of D164's record), NOT product-approved, NOT seen in a browser. Bug CA-41 in `01-BUGS-FOUND.md`; file 13.
 **Reported by:** the product owner (3 Dec 2026), on DEV: after copying the sheet's data to Excel, changing it there, and pasting the complete rows back (Ctrl+A used), not all rows were pasted before any Save, only those up to the last change. It looks like CA-34 (D166), whose fix is deployed; the CA-34 cut-off did not reproduce.
 
 ### 1. What the PCF does (SOURCE DEFECT)
@@ -9450,7 +9461,7 @@ react-spreadsheet 0.9.5 has no select-all shortcut; the library writes a paste a
 
 ## D171 — Add Costs from Table: a row without a description does not split a sub-account (3 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
 
-**Status:** implemented in the working tree (uncommitted), NOT product-approved, NOT run on DEV. Bug CA-42 in `01-BUGS-FOUND.md`; file 13.
+**Status:** implemented, merged to `master` (`4af401f`) and on DEV since 03.12.2026 15:31 (section 23 of D164's record), NOT product-approved, NOT seen in a browser. Bug CA-42 in `01-BUGS-FOUND.md`; file 13.
 **Found by:** the end-to-end test of 3 Dec 2026 (a real Excel round trip through the real screen over the live chart and mapping of VSBCloud_Dev, 57 scenarios): with "Cost description required" (D168) in place, clearing one description, or adding a row without one, also gave "<sub-account> is duplicated. Please ensure it is unique."
 
 ### 1. What the PCF does (SOURCE DEFECT)
@@ -9461,3 +9472,24 @@ Only an account or sub-account row starts a group. A row without a description i
 
 ### 3. Questions for the product owner
 1. None beyond D168 §3: the line "is duplicated" for a blank row was a side effect, not a rule anyone asked for.
+
+## D172 — Add Costs from Table: every row that differs from the DevCo/SPV mapping is noticed (3 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
+
+**Status:** implemented in the working tree (uncommitted), NOT product-approved, NOT run on DEV. Bug CA-43 in `01-BUGS-FOUND.md`; file 13. It widens D167 (CA-38) §3.
+**Reported and decided by:** the product owner (3 Dec 2026). A paste of the Wind Turbine table of the project "Revenue Individual Hedge Volume" had 6 of 8 contracts on DevCo under `80001_0`, mapped SPV, and no line; "the correct behaviour is as I expect" (every such row flagged).
+
+### 1. Verified against Dataverse (VSBCloud_Dev, read through the pac profile, 3 Dec 2026)
+- `vsb_spvdevcomappingcapexdevex`: `80001_0` SPV, `85001_0` SPV, `81004_0` DevCo, all active.
+- The project's 8 contracts under `80001_0`: Cost Type DevCo for 1, 4, 5, 7, 72, 9 and 91; SPV for 8. In the paste only contract 1 differed from the stored value (to SPV, which agrees with the mapping).
+- The D167 notice (new row, or Cost Paid By changed against the stored contract) therefore gave 0 lines for it. Replayed through the real rules: 0 errors, 0 notices.
+
+### 2. What this app does now (DIVERGENCE: no canvas equivalent)
+`warnCostPaidByDiffers` notices every row whose Cost Paid By is DevCo or SPV and differs from the mapping of its sub-account (by sub-account number), stored and unchanged rows included, when the sheet opens and after each settled edit. One line per row, de-duplicated by message; wording unchanged from D167. A notice never blocks Save and is not part of `validateSheet`. Blank or invalid values stay `validateCostPaidBy`'s; a sub-account without a mapping row gives no notice. `COST_PAID_BY_NOTICE_ONLY_FOR_CHANGES` (`rules.ts`, `false`) restores the D167 rule (the screen still hands the stored contracts to the check for it). Tests UT-ADDCOST-CPB-005, 007, 010, 011 (005 and 010 fail with the switch `true`).
+
+### 3. Consequence and questions for the product owner
+1. In DEV about half of the stored contracts differ from the mapping (2,870 of 5,623 with a Cost Type, 2 Dec 2026), so many projects now open with a "notice(s)" block of one line per such contract. The block scrolls (it takes at most a quarter of the panel). Is one line per row wanted, or one line per sub-account ("Cost Paid By is DevCo for 6 contracts (4, 5, 7, 72, 9, 91), but the mapping says SPV")?
+2. Should the notice ever become an error that blocks Save (for new rows, or for all)? Not built; the canvas lets a user switch Cost Paid By after a confirmation.
+3. Sub-accounts mapped but inactive (80000_0, 81000_0, 81000_1, 85002_0) are not in the sheet, so their contracts get neither this notice nor any other line.
+
+### 4. Warning, not error (CA-44, product owner, 3 Dec 2026)
+The mapping lines are a WARNING and never block Save; a missing Cost Description is an ERROR and does (mandatory validation). Save is disabled only by `canSave` (`canSaveBulkEdit(permissions, errors)`), and the warnings are not in `errors`. The lines were in the red error box under "notice(s)", so they read as errors; they now have their own amber `canvas-warning` box with a warning icon and the heading "N warning(s) (they do not block Save):" (`Screen.tsx`, `canvas.css`). Line texts unchanged. UT-ADDCOST-CPB-010, 011, 012 (012 pins both rules on the real screen and fails if warnings count as errors).

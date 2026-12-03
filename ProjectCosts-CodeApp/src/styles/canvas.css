@@ -748,6 +748,12 @@
 .add-cost-table { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .add-cost-table-toolbar { display: flex; align-items: center; gap: 5px; min-height: 50px; padding: 5px 0; flex-shrink: 0; }
 .add-cost-table .canvas-error { flex-shrink: 0; max-height: 25%; overflow: auto; }
+/* CA-44: a warning in the Add Costs from Table sheet (a Cost Paid By that differs from the DevCo/SPV mapping). NEW, no canvas equivalent:
+   amber, so it is not read as one of the red validation errors, which block Save; a warning never does. */
+.canvas-warning { color: #8a4b08; background: #fff4ce; border-left: 3px solid #f7630c; padding: 8px 20px; font-size: 13px; }
+.canvas-warning ul { margin: 4px 0 0; }
+.canvas-warning-title { display: flex; align-items: center; gap: 6px; }
+.add-cost-table .canvas-warning { flex-shrink: 0; max-height: 25%; overflow: auto; }
 .add-cost-table-grid { flex: 1; min-height: 0; overflow: auto; }
 /* Spacing measured against the canvas pop-up (screenshots, 16 Nov 2026):
    - its blue band is ~7 px shorter than the shared 48 px panel header;

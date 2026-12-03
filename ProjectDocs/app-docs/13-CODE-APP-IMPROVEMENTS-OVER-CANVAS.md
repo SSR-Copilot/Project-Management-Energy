@@ -1133,6 +1133,14 @@ The user: "scan whole application settings … not same as canvas". Each screen 
 |---|---|---|
 | Add Costs from Table (CAPEX / DEVEX) | An Add Row row, a blank line pasted from Excel, or a cleared description no longer makes the sheet say "<sub-account> is duplicated. Please ensure it is unique." The PCF started a new row group at every row without a description and then dropped that row, so the contracts around it looked like two places of one sub-account. Only an account or sub-account row starts a group now; a sub-account that really sits at two places is still reported. UT-ADDCOST-ROWGROUP-001..004 | **fixed** (SOURCE DEFECT of the PCF; `BLANK_ROW_STARTS_NEW_GROUP` is the way back; real Excel confirmed) |
 
+## Add Costs from Table: every row that differs from the DevCo/SPV mapping is noticed (3 Dec 2026, CA-43, D172) — fixed, awaiting approval
+
+| Screen | Change | Status |
+|---|---|---|
+| Add Costs from Table (CAPEX / DEVEX) | A contract row whose Cost Paid By differs from the DevCo/SPV mapping of its sub-account now gets a notice whether it is new, changed or already stored that way, as the sheet opens and as it changes (it was only new or changed rows, CA-38). Still non-blocking: Save stays enabled. The canvas has no such check. Product owner's rule after the project "Revenue Individual Hedge Volume" showed 6 of 8 DevCo contracts under an SPV-mapped sub-account with no line. UT-ADDCOST-CPB-005, 007, 010, 011 | **fixed** (new; `COST_PAID_BY_NOTICE_ONLY_FOR_CHANGES` is the way back; not seen on DEV) |
+
+| Add Costs from Table | The Cost Paid By / mapping lines are drawn as a WARNING (amber box, warning icon, role "status", heading "N warning(s) (they do not block Save):"), no longer in the red box of the validation errors under "notice(s)". They never disable Save; a missing Cost Description stays an error that does. UT-ADDCOST-CPB-010, 011, 012 (CA-44) | **fixed** (new, no canvas equivalent; not seen on DEV) |
+
 ## Round: a half hidden by a binary representation error rounds up, as the canvas (25 Nov 2026) — reproduced
 
 | Screen | Change | Status |

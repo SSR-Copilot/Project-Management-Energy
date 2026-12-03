@@ -4,7 +4,7 @@ import {
   sheetYearRange, referenceYears, uniqueId, costUniqueId, devCoSpvDefault, resolveRow,
   sheetTitle, buildInitialSheet, costPaidByText,
   validateDuplicateSubaccounts, validateCostOnAccount, validateDuplicateContracts,
-  validateMissingMetadata, validateCostPaidBy, validateCostDescription, warnCostPaidByDiffers, validateStandardWord, validateContractHasCost, validateSheet,
+  validateMissingMetadata, validateCostPaidBy, validateCostDescription, warnCostPaidByDiffers, COST_PAID_BY_NOTICE_ONLY_FOR_CHANGES, validateStandardWord, validateContractHasCost, validateSheet,
   sheetIsWritable, rowSignature, rowChanged, diffRows, costTypeFromText, isEditedFromPcf,
   initialContractSource, contractUpserts, costWrites, recomputeContractTotal,
   planContractDeletions, planContractDeletionsCanvasParity, canOpenBulkEdit, canSaveBulkEdit,
@@ -467,13 +467,26 @@ describe("Cost Paid By validation and notices (CA-38)", () => {
     expect(warnCostPaidByDiffers([row({ costPaidBy: "DevCo" })], new Map(), stored)).toEqual([]);
   });
 
-  it("UT-ADDCOST-CPB-005 a stored contract that already differs from the mapping is silent; one the user CHANGED is noticed", () => {
-    const untouched = row({ projectContractId: "c-devco", costPaidBy: "DevCo" }); // stored DevCo, mapping SPV: legacy data
-    expect(warnCostPaidByDiffers([untouched], mapping, stored)).toEqual([]);
+  it("UT-ADDCOST-CPB-005 (CA-43) a stored contract that already differs from the mapping IS noticed, changed or not", () => {
+    const untouched = row({ projectContractId: "c-devco", costPaidBy: "DevCo" }); // stored DevCo, mapping SPV: legacy data, pasted unchanged
+    expect(warnCostPaidByDiffers([untouched], mapping)).toHaveLength(1); // CA-38 first rule: none
     const changed = row({ projectContractId: "c-spv", costPaidBy: "DevCo" }); // stored SPV, the user switched it to DevCo
-    expect(warnCostPaidByDiffers([changed], mapping, stored)).toHaveLength(1);
-    // A stored contract with no Cost Type reads as DevCo (canvas default), so DevCo is "unchanged" for it.
-    expect(warnCostPaidByDiffers([row({ projectContractId: "c-none", costPaidBy: "DevCo" })], mapping, [{ id: "c-none", costType: null }])).toEqual([]);
+    expect(warnCostPaidByDiffers([changed], mapping)).toHaveLength(1);
+    // A stored contract whose value agrees with the mapping stays silent, and the stored value is not even needed.
+    expect(warnCostPaidByDiffers([row({ projectContractId: "c-spv", costPaidBy: "SPV" })], mapping)).toEqual([]);
+    expect(COST_PAID_BY_NOTICE_ONLY_FOR_CHANGES).toBe(false);
+  });
+
+  it("UT-ADDCOST-CPB-007 (CA-43) the project's Wind Turbine table: 6 of 8 contracts are DevCo under 80001_0, mapped SPV, so 6 lines", () => {
+    const sub = (n: string, payer: string) => row({ accountNumber: "80001_0", accountName: "Additional WTG / PV Costs", rowId: "g1", description: n, costPaidBy: payer, projectContractId: `c-${n}` });
+    const rows = [sub("1", "SPV"), sub("4", "DevCo"), sub("5", "DevCo"), sub("7", "DevCo"), sub("72", "DevCo"), sub("8", "SPV"), sub("9", "DevCo"), sub("91", "DevCo")];
+    const notices = warnCostPaidByDiffers(rows, new Map([["80001_0", "SPV"]]));
+    expect(notices.map((e) => e.message.split(" : ")[0])).toEqual([
+      "80001_0 - Additional WTG / PV Costs - 4", "80001_0 - Additional WTG / PV Costs - 5", "80001_0 - Additional WTG / PV Costs - 7",
+      "80001_0 - Additional WTG / PV Costs - 72", "80001_0 - Additional WTG / PV Costs - 9", "80001_0 - Additional WTG / PV Costs - 91",
+    ]);
+    expect(notices.every((e) => e.message.includes("Cost Paid By is DevCo, but the DevCo/SPV mapping of this sub-account says SPV"))).toBe(true);
+    expect(validateSheet(rows.map((r) => ({ ...r, months: [5, ...emptyMonths().slice(1)] })))).toEqual([]); // still no error: Save stays possible
   });
 
   it("UT-ADDCOST-CPB-006 one notice per row, and the same row in several years is one line", () => {

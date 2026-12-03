@@ -508,6 +508,54 @@ describe("Add Cost from Table — all years, deferred read-back", () => {
     expect(validationBanner()).toBeNull();
   });
 
+  /* CA-43 / CA-44: a stored contract that differs from the SPV/DevCo mapping gets a WARNING on open, edited or not; it never blocks Save. */
+  it("UT-ADDCOST-CPB-010 a stored DevCo contract under an SPV-mapped sub-account shows its warning as the sheet opens, and Save stays enabled", async () => {
+    sheet = { data: { ...freshData(), payerDefaults: new Map([["sub-1", "SPV"]]) }, isFetching: false };
+    renderScreen();
+    const line = "80000_0 - Turbine - My Cost : Cost Paid By is DevCo, but the DevCo/SPV mapping of this sub-account says SPV. "
+      + "This will influence the liquidity planning and BoP.";
+    expect(await screen.findByText(line)).toBeTruthy();
+    expect(screen.getByText(/1 warning\(s\) \(they do not block Save\):/)).toBeTruthy();
+    expect(validationBanner()).toBeNull(); // not an error
+    expect(saveButton()).toHaveProperty("disabled", false);
+    // A warning, not an error: its own style class, role "status" (the errors are role "alert"), and no "notice" wording left.
+    const box = screen.getByTestId("add-costs-cost-paid-by-notices");
+    expect(box.className).toBe("canvas-warning");
+    expect(box.getAttribute("role")).toBe("status");
+    expect(box.className).not.toContain("canvas-error");
+    expect(screen.queryByText(/notice\(s\)/)).toBeNull();
+  });
+
+  it("UT-ADDCOST-CPB-012 (CA-44) a mismatch warning never blocks Save, a missing description (an error) does: only the error disables it", async () => {
+    sheet = { data: { ...freshData(), payerDefaults: new Map([["sub-1", "SPV"]]) }, isFetching: false };
+    renderScreen();
+    const warning = /1 warning\(s\) \(they do not block Save\):/;
+    expect(await screen.findByText(warning)).toBeTruthy();
+    expect(saveButton()).toHaveProperty("disabled", false); // the mismatch alone: Save is possible
+    editCell(2, ""); // the Cost Description cleared
+    await settle();
+    expect(screen.getByText("80000_0 - Turbine : Cost description required.")).toBeTruthy();
+    // (the only contract has no description now, so its row is out of the mapping check and its warning goes with it)
+    expect(saveButton()).toHaveProperty("disabled", true); // the description error disables Save
+    editCell(2, "My Cost"); // description restored: the error goes, the mismatch warning is back, Save is possible again
+    await settle();
+    expect(screen.queryByText(/Cost description required/)).toBeNull();
+    expect(await screen.findByText(warning)).toBeTruthy();
+    expect(saveButton()).toHaveProperty("disabled", false);
+  });
+
+  it("UT-ADDCOST-CPB-011 no warning when the mapping agrees with the stored contract, or the sub-account has no mapping", async () => {
+    sheet = { data: { ...freshData(), payerDefaults: new Map([["sub-1", "DevCo"]]) }, isFetching: false };
+    const { unmount } = renderScreen();
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(screen.queryByText(/warning\(s\)/)).toBeNull();
+    unmount();
+    sheet = { data: freshData(), isFetching: false }; // payerDefaults empty
+    renderScreen();
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(screen.queryByText(/warning\(s\)/)).toBeNull();
+  });
+
   it("UT-ADDCOST-READBACK-004 Save straight after an edit sends that edit, read back once", async () => {
     renderScreen();
     editJanuary("300");

@@ -680,28 +680,39 @@ export function validateCostPaidBy(rows: readonly SheetRow[]): ValidationError[]
 }
 
 /**
+ * CA-43 (product owner, 3 Dec 2026): `true` is the first rule of CA-38 / D167 — a row is noticed only when it is new or the user
+ * changed its Cost Paid By against the stored contract (about half of the contracts in DEV differ from the mapping, so a sheet could
+ * open with many lines). `false` (now) notices EVERY row that differs from the mapping, stored and unchanged ones too: a paste of the
+ * project's own table showed 6 of 8 contracts DevCo under an SPV-mapped sub-account and no line at all, which is not what the
+ * product owner expects of this check.
+ */
+export const COST_PAID_BY_NOTICE_ONLY_FOR_CHANGES = false;
+
+/**
  * The notices of CA-38 (option (a)): a row whose Cost Paid By differs from the DevCo/SPV mapping of its sub-account. They do not
  * block Save, and `validateSheet` does not return them.
  *
- * Only a row the user added, or whose Cost Paid By the user changed against the stored contract, is noticed: about half of the
- * contracts already in DEV differ from the mapping, and a sheet that opens with hundreds of notices says nothing. A sub-account
- * without a mapping row, or a blank value, gives none (a blank is `validateCostPaidBy`'s). One line per row, de-duplicated.
+ * Every such row is noticed (CA-43), as the sheet changes and when it opens. A sub-account without a mapping row, or a blank or other
+ * value, gives none (a blank or an invalid value is `validateCostPaidBy`'s). One line per row, de-duplicated. `existingContracts` is
+ * only read by the first rule (`COST_PAID_BY_NOTICE_ONLY_FOR_CHANGES`).
  */
 export function warnCostPaidByDiffers(
   rows: readonly SheetRow[],
   payerByNumber: ReadonlyMap<string, string>,
-  existingContracts: readonly Pick<ExistingContract, "id" | "costType">[],
+  existingContracts?: readonly Pick<ExistingContract, "id" | "costType">[],
 ): ValidationError[] {
   if (payerByNumber.size === 0) return [];
-  const stored = new Map(existingContracts.map((c) => [c.id, costPaidByText(c.costType)]));
+  const stored = COST_PAID_BY_NOTICE_ONLY_FOR_CHANGES
+    ? new Map((existingContracts ?? []).map((c) => [c.id, costPaidByText(c.costType)]))
+    : null;
   const seen = new Set<string>();
   const out: ValidationError[] = [];
   for (const r of rows) {
     const value = (r.costPaidBy ?? "").trim();
     const mapped = payerByNumber.get(r.accountNumber);
     if ((value !== "DevCo" && value !== "SPV") || (mapped !== "DevCo" && mapped !== "SPV") || value === mapped) continue;
-    const before = r.projectContractId === null ? undefined : stored.get(r.projectContractId);
-    if (before === value) continue; // the stored contract already says this: not the user's change
+    const before = stored && r.projectContractId !== null ? stored.get(r.projectContractId) : undefined;
+    if (before === value) continue; // first rule only: the stored contract already says this, it is not the user's change
     const message = `${rowLabel(r)}${ADDCOST_MSG.costPaidByDiffers(value, mapped)}`;
     if (seen.has(message)) continue;
     seen.add(message);

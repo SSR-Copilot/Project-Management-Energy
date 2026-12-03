@@ -14,7 +14,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@fluentui/react-components";
-import { Add20Regular, Delete20Regular, Copy20Regular } from "@fluentui/react-icons";
+import { Add20Regular, Delete20Regular, Copy20Regular, Warning16Regular } from "@fluentui/react-icons";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { EmptyState, FormPanel, LoadingOverlay, PanelButtons, WriteStatus } from "@/components";
 import { useSession } from "@/app/SessionContext";
@@ -263,10 +263,11 @@ export default function AddCostsFromTableScreen() {
    * CA-38 (option (a)): rows whose Cost Paid By differs from the mapping of their sub-account. Shown as the sheet changes, in the
    * same shape as the validation list, but they never block Save (`errors` above is what blocks).
    */
-  // Keyed on the loaded contracts themselves: `existingContracts` is a new `[]` on every render until the sheet has loaded.
+  // CA-43: every row that differs from the mapping, stored ones too. The stored contracts are read only by the old rule
+  // (`COST_PAID_BY_NOTICE_ONLY_FOR_CHANGES`), the way back; keyed on the loaded array itself, which is stable (`existingContracts` is a new `[]` each render before the load).
   const loadedContracts = sheetQuery.data?.contracts;
   const warnings: ValidationError[] = useMemo(
-    () => warnCostPaidByDiffers(currentRows, payerDefaultsByNumberMap, loadedContracts ?? []),
+    () => warnCostPaidByDiffers(currentRows, payerDefaultsByNumberMap, loadedContracts),
     [currentRows, payerDefaultsByNumberMap, loadedContracts],
   );
 
@@ -563,8 +564,10 @@ export default function AddCostsFromTableScreen() {
           </div>
         ) : null}
         {warnings.length > 0 ? (
-          <div className="canvas-error" role="status" data-testid="add-costs-cost-paid-by-notices">
-            <div>{`${warnings.length} notice(s) (they do not block Save):`}</div>
+          <div className="canvas-warning" role="status" data-testid="add-costs-cost-paid-by-notices">
+            {/* CA-44: a WARNING, not an error: its own style (amber, not the red of the validation errors above) and wording, and it
+                is never part of `errors`, so it cannot disable Save. A missing Cost Description, in the list above, is an error. */}
+            <div className="canvas-warning-title"><Warning16Regular aria-hidden="true" />{`${warnings.length} warning(s) (they do not block Save):`}</div>
             <ul>
               {warnings.map((e) => <li key={`${e.rowKey}-${e.message}`}>{e.message}</li>)}
             </ul>
