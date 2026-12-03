@@ -458,6 +458,56 @@ describe("Add Cost from Table — all years, deferred read-back", () => {
     expect(validationBanner()).not.toBeNull();
   });
 
+  /* CA-39: a row without a Cost Description is reported as the sheet changes, like the other validations. */
+  const DESC_MSG = "80000_0 - Turbine : Cost description required.";
+  const settle = () => act(async () => { await new Promise((r) => setTimeout(r, READ_BACK_DELAY_MS + 50)); });
+
+  it("UT-ADDCOST-DESC-010 clearing a contract's description shows 'Cost description required' once the grid is still, and Save is refused", async () => {
+    renderScreen();
+    expect(screen.queryByText(DESC_MSG)).toBeNull();
+    editCell(2, "");
+    await settle();
+    expect(screen.getByText(DESC_MSG)).toBeTruthy();
+    expect(validationBanner()).not.toBeNull();
+    expect(saveButton()).toHaveProperty("disabled", true);
+  });
+
+  it("UT-ADDCOST-DESC-011 Save straight after clearing it validates that edit: refused and shown", async () => {
+    renderScreen();
+    editCell(2, "");
+    await clickSave();
+    expect(mutateAsync).not.toHaveBeenCalled();
+    expect(screen.getByText(DESC_MSG)).toBeTruthy();
+  });
+
+  it("UT-ADDCOST-DESC-012 typing the description back clears the line again", async () => {
+    renderScreen();
+    editCell(2, "");
+    await settle();
+    expect(screen.getByText(DESC_MSG)).toBeTruthy();
+    editCell(2, "My Cost");
+    await settle();
+    expect(screen.queryByText(DESC_MSG)).toBeNull();
+    expect(validationBanner()).toBeNull();
+  });
+
+  it("UT-ADDCOST-DESC-013 a row Add Row inserted (Depreciation and Apply VAT 'Yes', no description) is reported", async () => {
+    renderScreen();
+    const grid = lastGrid!.map((row) => row.map((c) => (c ? { ...c } : c))) as SheetGrid;
+    const last = grid[grid.length - 1]!;
+    grid.push(last.map((c, i) => ({ ...c, value: i === 4 || i === 5 ? "Yes" : "" })));
+    act(() => reportGrid!(grid));
+    await settle();
+    expect(screen.getByText(DESC_MSG)).toBeTruthy();
+    expect(saveButton()).toHaveProperty("disabled", true);
+  });
+
+  it("UT-ADDCOST-DESC-014 a freshly loaded sheet shows none", () => {
+    renderScreen();
+    expect(screen.queryByText(/Cost description required/)).toBeNull();
+    expect(validationBanner()).toBeNull();
+  });
+
   it("UT-ADDCOST-READBACK-004 Save straight after an edit sends that edit, read back once", async () => {
     renderScreen();
     editJanuary("300");

@@ -1640,6 +1640,20 @@ in the running app: the computed weight of each field above (600), and of the re
 
 **Not changed:** the canvas default of DevCo for a stored contract with no Cost Type; the mapping table itself (nothing writes it); an inactive mapped sub-account. **Needs a look in the running app:** two Add Rows in a row, a paste with blank, valid and invalid Cost Paid By, and the notice list.
 
+### CA-39 · Add Costs from Table: a row without a Cost Description is neither reported nor saved (reported 3 Dec 2026, fixed the same day, uncommitted)
+
+**Reported by the product owner.** In the Excel-like sheet, when a row is added, or an existing row has no Description, nothing is validated in real time. A message "Cost description required" was asked for, in the style of the other validation messages.
+
+**Cause (a canvas / PCF defect the code app inherited).** The sheet keeps a row only when its description is filled: `sanitizeSpreadsheetData` (the PCF's fill-down step, `SpreadSheet.tsx`) pushes a row only when `col2.value !== ""`, and `outputRowsToSheetRows` drops `Description.trim() === ""` again. A row without a description therefore never becomes a `SheetRow`, so none of the six validations can see it. Add Row inserts such a row on purpose (Depreciation and Apply VAT "Yes", Cost Paid By seeded, no description), so a freshly added row sat in the sheet, valid-looking and ignored.
+**A second effect worth knowing:** an EXISTING contract whose description was cleared also left the read-back, which every deletion planner reads as "the user removed this row": the next Save deleted the contract and its cost history (`CANVAS_PARITY_DELETION`, D51). It is refused now until a description is typed or the row is deleted.
+
+**Fixed (3 Dec 2026), D168.** `validateCostDescription(grid)` in `rules.ts` reads the GRID (the one place the row still exists) after every settled edit and again on Save:
+- a contract row (Account Number and Account Name both blank) with a blank description (spaces count as blank) and anything else in the row is reported as `<number - name> : Cost description required.`, the same shape as the other lines, once per sub-account (named after the nearest label row above, the one Add Row reads). A row with every cell empty is a blank line and is not reported.
+- it shows in the same "N validation error(s):" list and blocks Save like every validation. A fresh load shows none.
+- Tests: UT-ADDCOST-DESC-001..007 (the rule) and UT-ADDCOST-DESC-010..014 (the real screen: clear a description, Save straight after, type it back, an Add Row row, a fresh load; 010-013 fail with the check switched off).
+
+**Not changed:** the six canvas validations and their texts; a row with every cell empty (still a blank line); what Save sends. **Needs a look in the running app:** Add Row then look at the list; clear an existing description; type it back.
+
 ---
 
 ## Verification notes

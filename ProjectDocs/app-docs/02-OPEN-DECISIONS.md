@@ -9383,3 +9383,21 @@ Result: pasting a table over its earlier version with ONE contract changed keeps
 2. Is a pasted value such as "Dev Co" to be blanked and named (now), or corrected to DevCo?
 3. Four mapped sub-accounts are inactive in DEV and one active sub-account (83000_0) has no mapping row: a data question for whoever owns the mapping.
 
+## D168 — Add Costs from Table: "Cost description required" for a row without a description (3 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
+
+**Status:** implemented in the working tree (uncommitted), NOT product-approved, NOT run on DEV. Bug CA-39 in `01-BUGS-FOUND.md`; file 13.
+**Reported by:** the product owner. A row added in the sheet, or an existing row without a Description, gave no validation in real time; the message "Cost description required" was asked for, consistent with the other validation messages.
+
+### 1. What the canvas / PCF does (SOURCE DEFECT)
+The PCF keeps a row only when its description is filled (`sanitizeSpreadsheetData`: `if (col2.value !== "") returningData.push(item)`), and the canvas builds its six validations on those rows only. A row without a description is dropped silently: not saved, not reported. The code app ported both halves, so it did the same. Add Row inserts exactly such a row (Depreciation and Apply VAT "Yes", Cost Paid By seeded).
+
+### 2. What this app does now (DIVERGENCE)
+- `validateCostDescription(grid)` (`rules.ts`) reads the grid, where the row still exists, after every settled edit (`readBackNow`) and on Save (`doSave`, the flush path). A contract row (Account Number and Account Name blank) with a blank description (trimmed) and any other cell filled gives `<number - name> : Cost description required.` (`ADDCOST_MSG.costDescriptionRequired`), once per sub-account. It joins the validation list and blocks Save. A row with every cell empty, a label row and the header are never reported. A fresh load shows none.
+- The text is the product owner's, "Cost description required", in the shape of the other lines (` : <text>.`); the trailing full stop follows the other messages.
+- **Side effect, deliberate:** an existing contract whose description is cleared used to leave the read-back and be DELETED, with its cost history, by the next Save (`CANVAS_PARITY_DELETION`). Save is now refused until a description is typed or the row is deleted with Delete Row. Emptying every cell of the row still counts as a removed line, as before.
+- **Tests:** UT-ADDCOST-DESC-001..007, 010..014 (010..013 fail with the screen's check switched off).
+
+### 3. Questions for the product owner
+1. Should a row with every cell empty (a blank line after Add Row, nothing typed) also be reported, or stay a harmless blank line as now?
+2. One line per sub-account (as the other validations) or one per row?
+3. Is refusing Save for a cleared description of an existing contract wanted, given that the canvas deleted the contract?

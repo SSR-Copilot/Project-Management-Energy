@@ -112,6 +112,12 @@ export const ADDCOST_MSG = {
   costPaidByDiffers: (value: string, mapped: string) =>
     ` : Cost Paid By is ${value}, but the DevCo/SPV mapping of this sub-account says ${mapped}. `
     + "This will influence the liquidity planning and BoP.",
+  /**
+   * NEW — no canvas equivalent (CA-39, 3 Dec 2026): a contract row with no Cost Description. The canvas and the PCF drop such a
+   * row silently (`sanitizeSpreadsheetData`), so it was neither saved nor reported. Same shape as the other lines:
+   * "<number - name>" then this text.
+   */
+  costDescriptionRequired: " : Cost description required.",
   /** NEW — no canvas equivalent: guards the reserved contract name "Standard". */
   standardReserved:
     ' : The term "Standard" is applicable only for system-prefilled contracts.',
@@ -698,6 +704,50 @@ export function validateContractHasCost(rows: readonly SheetRow[]): ValidationEr
   return rows
     .filter((_, i) => hasCost.get(keys[i] as string) === false)
     .map((r) => ({ ...key(r), message: `${r.description}${ADDCOST_MSG.noCost}` }));
+}
+
+/**
+ * Validation 7 (CA-39) — a contract row without a Cost Description, read from the GRID, because the read-back drops such a row
+ * before any `SheetRow` exists (`sanitizeSpreadsheetData` keeps a row only when its description is filled).
+ *
+ * A contract row is one whose Account Number and Account Name are both blank (a label row has either filled, as
+ * `sanitizeSpreadsheetData` reads it). It is reported when its description is blank (after trimming) AND any other cell of the
+ * row holds something: an Add Row row (it starts with Depreciation and Apply VAT "Yes"), a pasted row, or an existing contract
+ * whose description was cleared. A row with every cell empty is nothing to report: it is a blank line, as before. One line per
+ * sub-account, named like the other validations ("<number - name>" of the nearest label row above, the same one Add Row reads),
+ * so several rows under one sub-account give one line. `grid[0]` is the header.
+ *
+ * Why this matters beyond the message: an existing contract whose description is cleared used to disappear from the read-back and
+ * was DELETED by the next Save (a contract left out of the sheet goes with its cost history, `CANVAS_PARITY_DELETION`). It is now
+ * refused until a description is typed or the row is deleted.
+ */
+export function validateCostDescription(
+  grid: readonly (readonly { value: string }[] | undefined)[],
+): ValidationError[] {
+  const text = (cell: { value: string } | undefined): string => (cell?.value ?? "").trim();
+  const out: ValidationError[] = [];
+  const seen = new Set<string>();
+  let label: { number: string; name: string } | null = null;
+  for (let i = 1; i < grid.length; i++) {
+    const row = grid[i];
+    if (!row) continue;
+    const number = text(row[0]);
+    const name = text(row[1]);
+    if (number !== "" || name !== "") {
+      if (number !== "" && name !== "") label = { number, name };
+      continue;
+    }
+    if (text(row[2]) !== "") continue;
+    let hasContent = false;
+    for (let j = 3; j < row.length && !hasContent; j++) hasContent = text(row[j]) !== "";
+    if (!hasContent) continue;
+    const where = label ? `${label.number} - ${label.name}` : `Row ${i}`;
+    const message = `${where}${ADDCOST_MSG.costDescriptionRequired}`;
+    if (seen.has(message)) continue;
+    seen.add(message);
+    out.push({ rowKey: `grid-row-${i}`, accountNumber: label?.number ?? "", accountName: label?.name ?? "", message });
+  }
+  return out;
 }
 
 /** The six passes, unioned and de-duplicated by message. Nothing is ever partially applied. */

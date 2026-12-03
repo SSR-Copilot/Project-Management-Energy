@@ -1107,6 +1107,13 @@ The user: "scan whole application settings … not same as canvas". Each screen 
 | Add Costs from Table | A blank Cost Paid By has its own validation line per row, naming the sub-account and the contract ("Cost Paid By is missing or is not DevCo or SPV. Please select DevCo or SPV."), shown as the sheet changes and blocking Save like every validation. The canvas folded it into one generic line per sub-account. UT-ADDCOST-CPB-001, 002 | **fixed** (DIVERGENCE: new message) |
 | Add Costs from Table | A **notice that never blocks Save** for a row the user added, or whose Cost Paid By the user changed against the stored contract, when it differs from the sub-account's mapping. Stored contracts the user did not touch give none (51 % of DEV's contracts differ from the mapping). UT-ADDCOST-CPB-003..006 | **fixed** (new; product owner's option (a)) |
 
+## Add Costs from Table: a row without a Cost Description is reported as the sheet changes (3 Dec 2026, CA-39, D168) — fixed, awaiting approval
+
+| Screen | Change | Status |
+|---|---|---|
+| Add Costs from Table (CAPEX / DEVEX) | A contract row with no Cost Description (an Add Row row, a pasted row, or an existing contract whose description was cleared) is reported in the validation list as `<number - name> : Cost description required.`, about 200 ms after the grid settles and again on Save, and blocks Save like every validation. The canvas and the PCF dropped such a row silently, so it was neither saved nor reported. A row with every cell empty is still a blank line. UT-ADDCOST-DESC-001..007, 010..014 | **fixed** (new, no canvas equivalent; not seen in a browser) |
+| Add Costs from Table | Clearing the description of an EXISTING contract no longer makes the next Save delete that contract and its cost history (the row left the read-back and was read as "removed"); Save is refused until a description is typed or the row is deleted. Same tests | **fixed** (safety guard; DIVERGENCE from the canvas, which deleted it) |
+
 ## Round: a half hidden by a binary representation error rounds up, as the canvas (25 Nov 2026) — reproduced
 
 | Screen | Change | Status |

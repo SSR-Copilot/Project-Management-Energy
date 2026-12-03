@@ -34,7 +34,7 @@ import { rootCauseDetail } from "@/platform/errors";
 import { probeRender } from "@/platform/renderProbe";
 import {
   ADDCOST_MSG, ADDCOST_SPINNER, buildInitialSheet, canOpenBulkEdit, canSaveBulkEdit, payerDefaultsByNumber,
-  saveFailureText, sheetTitle, sheetYearRange, showsCheckingPhase, validateSheet,
+  saveFailureText, sheetTitle, sheetYearRange, showsCheckingPhase, validateCostDescription, validateSheet,
   warnCostPaidByDiffers, type SheetRow, type ValidationError,
 } from "./rules";
 
@@ -136,6 +136,11 @@ export default function AddCostsFromTableScreen() {
 
   const [originalRows, setOriginalRows] = useState<SheetRow[]>([]);
   const [currentRows, setCurrentRows] = useState<SheetRow[]>([]);
+  /*
+   * CA-39: rows without a Cost Description. The read-back drops such a row, so `currentRows` cannot show it; the grid read at the
+   * same moment can (`validateCostDescription`). Set with `currentRows`, cleared by a fresh load (a loaded sheet has none).
+   */
+  const [descriptionErrors, setDescriptionErrors] = useState<ValidationError[]>([]);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [addRowToken, setAddRowToken] = useState(0);
@@ -229,6 +234,7 @@ export default function AddCostsFromTableScreen() {
     readBackTimer.current = null;
     setOriginalRows(loaded.roundTripped);
     setCurrentRows(loaded.roundTripped);
+    setDescriptionErrors([]);
   }, [loaded]);
 
 
@@ -248,18 +254,20 @@ export default function AddCostsFromTableScreen() {
 
   const errors: ValidationError[] = useMemo(() => {
     const t0 = performance.now();
-    const out = validateSheet(currentRows);
+    const out = [...validateSheet(currentRows), ...descriptionErrors];
     validationMs.current = performance.now() - t0;
     return out;
-  }, [currentRows]);
+  }, [currentRows, descriptionErrors]);
 
   /*
    * CA-38 (option (a)): rows whose Cost Paid By differs from the mapping of their sub-account. Shown as the sheet changes, in the
    * same shape as the validation list, but they never block Save (`errors` above is what blocks).
    */
+  // Keyed on the loaded contracts themselves: `existingContracts` is a new `[]` on every render until the sheet has loaded.
+  const loadedContracts = sheetQuery.data?.contracts;
   const warnings: ValidationError[] = useMemo(
-    () => warnCostPaidByDiffers(currentRows, payerDefaultsByNumberMap, existingContracts),
-    [currentRows, payerDefaultsByNumberMap, existingContracts],
+    () => warnCostPaidByDiffers(currentRows, payerDefaultsByNumberMap, loadedContracts ?? []),
+    [currentRows, payerDefaultsByNumberMap, loadedContracts],
   );
 
   const back = () => navigate({ pathname: "/costs/capex", search: `?category=${category}` });
@@ -289,6 +297,7 @@ export default function AddCostsFromTableScreen() {
     const rows = readBackGrid(grid, start, subs, contracts);
     readBackMs.current = performance.now() - t0;
     setCurrentRows(rows);
+    setDescriptionErrors(validateCostDescription(grid));
     return rows;
   }, []);
 
@@ -354,7 +363,7 @@ export default function AddCostsFromTableScreen() {
     let errorsNow = errors;
     if (flushed) {
       const t0 = performance.now();
-      errorsNow = validateSheet(flushed);
+      errorsNow = [...validateSheet(flushed), ...validateCostDescription(latestGrid.current ?? [])];
       validationMs.current = performance.now() - t0;
     }
     if (!canSaveBulkEdit(permissions, errorsNow) || !loaded) {

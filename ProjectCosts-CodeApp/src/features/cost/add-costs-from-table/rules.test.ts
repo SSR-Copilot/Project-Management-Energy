@@ -4,7 +4,7 @@ import {
   sheetYearRange, referenceYears, uniqueId, costUniqueId, devCoSpvDefault, resolveRow,
   sheetTitle, buildInitialSheet, costPaidByText,
   validateDuplicateSubaccounts, validateCostOnAccount, validateDuplicateContracts,
-  validateMissingMetadata, validateCostPaidBy, warnCostPaidByDiffers, validateStandardWord, validateContractHasCost, validateSheet,
+  validateMissingMetadata, validateCostPaidBy, validateCostDescription, warnCostPaidByDiffers, validateStandardWord, validateContractHasCost, validateSheet,
   sheetIsWritable, rowSignature, rowChanged, diffRows, costTypeFromText, isEditedFromPcf,
   initialContractSource, contractUpserts, costWrites, recomputeContractTotal,
   planContractDeletions, planContractDeletionsCanvasParity, canOpenBulkEdit, canSaveBulkEdit,
@@ -333,6 +333,64 @@ describe("validateMissingMetadata", () => {
     expect(validateMissingMetadata([row()])).toHaveLength(0);
     expect(validateMissingMetadata([row({ applyVat: "" })])[0]?.message)
       .toContain(ADDCOST_MSG.missingMetadata);
+  });
+});
+
+describe("validateCostDescription (CA-39): a contract row without a Cost Description", () => {
+  const c = (value: string) => ({ value });
+  const r = (...v: string[]) => v.map(c);
+  /** Header, an account, two sub-accounts; the contract rows are what each test adds. */
+  const base = (...contractRows: string[][]) => [
+    r("Account Number", "Account Name", "Cost Description", "Cost Paid By", "Depreciation", "Apply VAT", "01/2026"),
+    r("80000", "Turbines", "*Account*", "", "", "", ""),
+    r("80000_0", "Turbine", "", "", "", "", ""),
+    ...contractRows.map((row) => r(...row)),
+  ];
+
+  it("UT-ADDCOST-DESC-001 an Add Row row (Depreciation and Apply VAT 'Yes', no description) is refused, naming its sub-account", () => {
+    const errors = validateCostDescription(base(["", "", "My Cost", "DevCo", "Yes", "No", "5"], ["", "", "", "SPV", "Yes", "Yes", ""]));
+    expect(errors.map((e) => e.message)).toEqual(["80000_0 - Turbine : Cost description required."]);
+    expect(ADDCOST_MSG.costDescriptionRequired).toBe(" : Cost description required.");
+    expect(errors[0]).toMatchObject({ accountNumber: "80000_0", accountName: "Turbine" });
+  });
+
+  it("UT-ADDCOST-DESC-002 an existing contract whose description was cleared is refused, not silently dropped", () => {
+    expect(validateCostDescription(base(["", "", "", "DevCo", "Yes", "No", "100"]))).toHaveLength(1);
+    expect(validateCostDescription(base(["", "", "   ", "DevCo", "Yes", "No", "100"]))).toHaveLength(1); // spaces are blank
+  });
+
+  it("UT-ADDCOST-DESC-003 a filled description, a label row and a fully empty row give nothing", () => {
+    expect(validateCostDescription(base(["", "", "My Cost", "", "", "", ""]))).toEqual([]);
+    expect(validateCostDescription(base())).toEqual([]); // label rows only: the account row says *Account*, the sub-account row is empty
+    expect(validateCostDescription(base(["", "", "", "", "", "", ""]))).toEqual([]); // a blank line is nothing to report
+    expect(validateCostDescription(base(["", "", "", "", "", "", "0"]))).toHaveLength(1); // but a single value is something
+  });
+
+  it("UT-ADDCOST-DESC-004 several rows under one sub-account give one line; another sub-account gives its own", () => {
+    const grid = [
+      ...base(["", "", "", "", "Yes", "Yes", ""], ["", "", "", "SPV", "", "", "7"]),
+      r("80001_0", "Cabling", "", "", "", "", ""),
+      r("", "", "", "DevCo", "Yes", "Yes", ""),
+    ];
+    expect(validateCostDescription(grid).map((e) => e.message)).toEqual([
+      "80000_0 - Turbine : Cost description required.",
+      "80001_0 - Cabling : Cost description required.",
+    ]);
+  });
+
+  it("UT-ADDCOST-DESC-005 the header row is never a contract row; a row with no label above it is named by its position", () => {
+    expect(validateCostDescription([r("Account Number", "Account Name", "", "Cost Paid By", "", "", "")])).toEqual([]);
+    const orphan = [r("Account Number", "Account Name", "Cost Description"), r("", "", "", "DevCo", "Yes", "Yes")];
+    expect(validateCostDescription(orphan).map((e) => e.message)).toEqual(["Row 1 : Cost description required."]);
+  });
+
+  it("UT-ADDCOST-DESC-006 a number or a name makes it a label row, as the sheet reads it, so it is not reported", () => {
+    expect(validateCostDescription(base(["80000_1", "", "", "DevCo", "Yes", "Yes", "5"]))).toEqual([]);
+    expect(validateCostDescription(base(["", "Other", "", "DevCo", "Yes", "Yes", "5"]))).toEqual([]);
+  });
+
+  it("UT-ADDCOST-DESC-007 validateSheet is untouched: the grid check is a separate pass the screen adds", () => {
+    expect(validateSheet([row({ months: [5, ...emptyMonths().slice(1)] })])).toEqual([]);
   });
 });
 
