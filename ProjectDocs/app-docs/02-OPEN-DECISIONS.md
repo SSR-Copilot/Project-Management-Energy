@@ -9279,6 +9279,17 @@ The rest of the checklist ran as in §7: `npm ci` exit 0; `check:power` 96 regis
 **WAIVED: step 5, the local smoke test with `pac code run`** (it needs a signed-in browser). The check on DEV is by a person, in the Add Costs from Table sheet: (1) copy the table to Excel (Copy Table), change a contract, copy the complete rows back; click any cell, press Ctrl+A, paste: every row is there, aligned, and the changed contract shows its new value; (2) the same after clicking the corner cell, and after clicking a data cell without Ctrl+A (the table has its header row); (3) add a row, or clear a description: one line "<sub-account> : Cost description required." and no "is duplicated" line; (4) a block for an inactive sub-account (for example 80000_0): "Sub-account not found in this category or inactive."
 - **Rollback, if a check fails:** push `cf75445` the same way (DEV's previous build, published 03.12.2026 13:12).
 
+### 24. DEV push of `7c22019` (every row that differs from the DevCo/SPV mapping gets a WARNING, CA-43 and CA-44), local smoke test AND the canvas-identity gate waived (3 Dec 2026)
+
+`7c22019` is `4af401f` (section 23) plus CA-43 / D172 and CA-44: `warnCostPaidByDiffers` notices EVERY row whose Cost Paid By is DevCo or SPV and differs from the mapping of its sub-account, stored and unchanged ones included, as the sheet opens and as it changes (before, only new rows or rows the user changed against the stored contract); the lines are a WARNING in their own amber box (`canvas-warning`, warning icon, role "status", heading "N warning(s) (they do not block Save):"), never in the red box of the validation errors, and never disable Save, while a missing Cost Description stays an ERROR that does (UT-ADDCOST-CPB-005, 007, 010, 011, 012; `01-BUGS-FOUND.md` CA-43, CA-44, file 13). It is on `RounakDev1` and `master` in GitHub (local and online, fast-forward). Azure `develop` stays at `83ecde7` (the snapshot of `4af401f`): it was not asked for this time. It was pushed to VSBCloud_Dev from a scratch worktree at that commit with `npx -y @microsoft/power-apps-cli@1.3.0 app push --non-interactive` (exit 0, one push); `lastpublishtime` of the app (`807a2fba-665c-40f3-b158-ffe822aa7da4`) reads 03.12.2026 16:45.
+
+**WAIVED, as in sections 18 to 23: the canvas-identity gate, so `npm run verify` is RED on this tree.** Exactly the two findings of commit `3a829a1` (Tanya Amera): UT-CANVASID-001 and UT-CANVASID-002. The full test run was 8,480 passed and 2 failed (those two), on the working tree and in the clean worktree; the build is green.
+
+The rest of the checklist ran as in §7: `npm ci` exit 0; `check:power` 96 registered, 0 problems; typecheck, lint and the control-label gate clean; `knip@5` 41 unused files and the same 2 unlisted dependencies; the duplicate check found only the three waived `*MultipleModel.ts` stubs and the three canvas-drift fixtures; `pac auth list`, `pac org who` and `power.config.json` name VSBCloud_Dev (`be41add6-6f60-ebb0-9c73-2480d6bc615d`); `power.config.json` changed in line endings only (restored). The E2E parity suite (Canvas vs Code) was offered and declined.
+
+**WAIVED: step 5, the local smoke test with `pac code run`** (it needs a signed-in browser). The check on DEV is by a person, in the Add Costs from Table sheet of the project "Revenue Individual Hedge Volume" (Wind Turbine / Panels tab, sub-account 80001_0, mapped SPV): (1) on open, an AMBER box "6 warning(s) (they do not block Save):" lists contracts 4, 5, 7, 72, 9 and 91 (stored DevCo); Save is enabled; (2) clear a contract's description: a RED validation error "80001_0 - Additional WTG / PV Costs : Cost description required." appears and Save is disabled; type it back and Save is enabled again with the amber box; (3) change a contract's Cost Paid By to SPV: its line goes; to DevCo: it appears; (4) the Ctrl+A / header-led paste fixes of section 23 still hold.
+- **Rollback, if a check fails:** push `4af401f` the same way (DEV's previous build, published 03.12.2026 15:31).
+
 ## D165 — Dataverse and network performance programme: one retry layer, integrity guards and request savings, all behind switches (25 Nov 2026; number PROVISIONAL, may be renumbered at merge)
 
 **Status:** implemented on branch `feature/dataverse-network-performance-optimization` (worktree `Project-Management-Energy-WorkDev1-DataverseOptimization`, from `origin/RounakDev1` at `30afece`), committed locally (`6952b4d`, `3da4143`, `755fe7a` and a documentation commit), NOT pushed. NOT product-approved. NOT run on DEV, and no runtime request or latency baseline exists yet (every request count below is estimated from code or asserted in a unit test). `npm run verify`: exit 0 on an idle machine (25 Nov 2026): 96 data sources registered, 0 problems; typecheck, lint, control-label and canvas-identity gates, 491 test files and 8,273 tests pass (15 skipped, 3 todo), build OK.
@@ -9475,7 +9486,7 @@ Only an account or sub-account row starts a group. A row without a description i
 
 ## D172 — Add Costs from Table: every row that differs from the DevCo/SPV mapping is noticed (3 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
 
-**Status:** implemented in the working tree (uncommitted), NOT product-approved, NOT run on DEV. Bug CA-43 in `01-BUGS-FOUND.md`; file 13. It widens D167 (CA-38) §3.
+**Status:** implemented, merged to `master` (`7c22019`) and on DEV since 03.12.2026 16:45 (section 24 of D164's record), NOT product-approved, NOT seen in a browser. Bug CA-43 in `01-BUGS-FOUND.md`; file 13. It widens D167 (CA-38) §3.
 **Reported and decided by:** the product owner (3 Dec 2026). A paste of the Wind Turbine table of the project "Revenue Individual Hedge Volume" had 6 of 8 contracts on DevCo under `80001_0`, mapped SPV, and no line; "the correct behaviour is as I expect" (every such row flagged).
 
 ### 1. Verified against Dataverse (VSBCloud_Dev, read through the pac profile, 3 Dec 2026)
@@ -9493,3 +9504,22 @@ Only an account or sub-account row starts a group. A row without a description i
 
 ### 4. Warning, not error (CA-44, product owner, 3 Dec 2026)
 The mapping lines are a WARNING and never block Save; a missing Cost Description is an ERROR and does (mandatory validation). Save is disabled only by `canSave` (`canSaveBulkEdit(permissions, errors)`), and the warnings are not in `errors`. The lines were in the red error box under "notice(s)", so they read as errors; they now have their own amber `canvas-warning` box with a warning icon and the heading "N warning(s) (they do not block Save):" (`Screen.tsx`, `canvas.css`). Line texts unchanged. UT-ADDCOST-CPB-010, 011, 012 (012 pins both rules on the real screen and fails if warnings count as errors).
+
+## D173 — Add Costs from Table: the errors and the warnings each fold (3 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
+
+**Status:** implemented in the working tree (uncommitted), NOT product-approved, NOT run on DEV. File 13.
+**Requested by:** the product owner (3 Dec 2026): the error section and the warning section of Add Costs from Table must each be collapsible, one apart from the other.
+
+### 1. What this app does now (no canvas equivalent)
+- Each box's heading is a button (`add-costs-errors-toggle`, `add-costs-warnings-toggle`) with the shared `ExpandChevron` (CONVENTIONS rule 21) at its RIGHT end, after the text (the warning heading: its icon, the text, then the chevron; product owner, 3 Dec 2026, after a first version that had it before the text), `aria-expanded`, `aria-controls` and a fixed aria-label ("Validation errors", "Warnings"; the count is data, so it is not in the label). Folding hides the list only; the heading with its count stays.
+- The two sections are independent. Both start open. A fold is kept while the list changes; a section that empties starts open again (state adjusted while rendering, no effect), so a problem that returns later is not hidden.
+- Save is untouched: errors disable it folded or not, warnings never do (UT-ADDCOST-FOLD-004).
+- **The two boxes share one structure (CA-46, product owner, 3 Dec 2026):** the error box is built like the warning box: tinted background, accent bar, an icon (`ErrorCircle16Regular`; the warning has `Warning16Regular`), the text, the chevron at the right end, the same padding and list spacing (`.canvas-error-box`, only on the validation list, not on the other `.canvas-error` messages). The colour conventions are unchanged: errors red (`#a4262c` text and bar, `#f9e0e2` tint: a little darker than the first `#fdf3f4`, product owner 3 Dec 2026, so the box stands out as an error; contrast 5.8:1 against the text, above WCAG AA's 4.5:1, UT-ERRBOX-001..003), warnings amber (`#8a4b08`, `#fff4ce`, `#f7630c`); an error stays role "alert", a warning role "status". UT-ADDCOST-FOLD-001, 006.
+- Style: `.canvas-fold` (`canvas.css`) makes the button look like the heading it replaces; the boxes keep their red (errors, role "alert") and amber (warnings, role "status") styles and their quarter-panel scroll.
+
+### 2. Tests
+UT-ADDCOST-FOLD-001..005 on the real screen: both open with their own attributes; folding one leaves the other; the count stays; Save unchanged; a returning problem opens again.
+
+### 3. Questions for the product owner
+1. Should a fold be remembered between visits (per user), or start open every time as now?
+2. Should the warnings start folded when there are many (for example more than 10)?

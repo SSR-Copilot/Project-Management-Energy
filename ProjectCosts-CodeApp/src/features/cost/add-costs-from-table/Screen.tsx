@@ -14,9 +14,9 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@fluentui/react-components";
-import { Add20Regular, Delete20Regular, Copy20Regular, Warning16Regular } from "@fluentui/react-icons";
+import { Add20Regular, Delete20Regular, Copy20Regular, ErrorCircle16Regular, Warning16Regular } from "@fluentui/react-icons";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { EmptyState, FormPanel, LoadingOverlay, PanelButtons, WriteStatus } from "@/components";
+import { EmptyState, ExpandChevron, FormPanel, LoadingOverlay, PanelButtons, WriteStatus } from "@/components";
 import { useSession } from "@/app/SessionContext";
 import { serverEnforcedProvider } from "@/platform/privileges";
 import { costAllowedStart, SENTINEL_YEAR } from "@/features/cost/capex-costs/clusters";
@@ -141,6 +141,9 @@ export default function AddCostsFromTableScreen() {
    * same moment can (`validateCostDescription`). Set with `currentRows`, cleared by a fresh load (a loaded sheet has none).
    */
   const [descriptionErrors, setDescriptionErrors] = useState<ValidationError[]>([]);
+  /* CA-45: the validation errors and the warnings each fold on their own; both start open and keep the user's choice while the lists change. */
+  const [errorsOpen, setErrorsOpen] = useState(true);
+  const [warningsOpen, setWarningsOpen] = useState(true);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [addRowToken, setAddRowToken] = useState(0);
@@ -270,6 +273,21 @@ export default function AddCostsFromTableScreen() {
     () => warnCostPaidByDiffers(currentRows, payerDefaultsByNumberMap, loadedContracts),
     [currentRows, payerDefaultsByNumberMap, loadedContracts],
   );
+
+  /*
+   * CA-45: a section that empties starts open again, so a problem that comes back later is not hidden behind an old fold. Set while
+   * rendering (React's "adjust state when a prop changes" pattern), not in an effect.
+   */
+  const [seenErrorCount, setSeenErrorCount] = useState(0);
+  if (seenErrorCount !== errors.length) {
+    setSeenErrorCount(errors.length);
+    if (errors.length === 0) setErrorsOpen(true);
+  }
+  const [seenWarningCount, setSeenWarningCount] = useState(0);
+  if (seenWarningCount !== warnings.length) {
+    setSeenWarningCount(warnings.length);
+    if (warnings.length === 0) setWarningsOpen(true);
+  }
 
   const back = () => navigate({ pathname: "/costs/capex", search: `?category=${category}` });
 
@@ -554,23 +572,41 @@ export default function AddCostsFromTableScreen() {
           </div>
         ) : null}
         {errors.length > 0 ? (
-          <div className="canvas-error" role="alert">
+          <div className="canvas-error canvas-error-box" role="alert" data-testid="add-costs-validation-errors">
+            {/* CA-46: the same box as the warnings below (tinted background, accent bar, icon, heading with the chevron at its right end,
+                same spacing), in the error colours (red); the warnings keep theirs (amber). */}
             {/* Bug 15434 (error messages are bold): the heading was a `<strong>` (700). The canvas sets no FontWeight on its validation text
                 (`cmp_Information_Button_PCF`, only the unique id in each list row is `<b>`), so it is regular. The text is unchanged. */}
-            <div>{`${errors.length} validation error(s):`}</div>
-            <ul>
-              {errors.map((e) => <li key={`${e.rowKey}-${e.message}`}>{e.message}</li>)}
-            </ul>
+            {/* CA-45: the heading folds the list, on its own (the warnings below fold apart from it). The count stays visible when
+                folded, so a blocking error is never out of sight; folding changes nothing about Save. */}
+            <button type="button" className="canvas-fold" aria-expanded={errorsOpen} aria-controls="add-costs-errors-list"
+              aria-label="Validation errors" data-testid="add-costs-errors-toggle" onClick={() => setErrorsOpen((o) => !o)}>
+              <ErrorCircle16Regular aria-hidden="true" />
+              <span>{`${errors.length} validation error(s):`}</span>
+              <ExpandChevron open={errorsOpen} />
+            </button>
+            {errorsOpen ? (
+              <ul id="add-costs-errors-list" data-testid="add-costs-errors-list">
+                {errors.map((e) => <li key={`${e.rowKey}-${e.message}`}>{e.message}</li>)}
+              </ul>
+            ) : null}
           </div>
         ) : null}
         {warnings.length > 0 ? (
           <div className="canvas-warning" role="status" data-testid="add-costs-cost-paid-by-notices">
             {/* CA-44: a WARNING, not an error: its own style (amber, not the red of the validation errors above) and wording, and it
                 is never part of `errors`, so it cannot disable Save. A missing Cost Description, in the list above, is an error. */}
-            <div className="canvas-warning-title"><Warning16Regular aria-hidden="true" />{`${warnings.length} warning(s) (they do not block Save):`}</div>
-            <ul>
-              {warnings.map((e) => <li key={`${e.rowKey}-${e.message}`}>{e.message}</li>)}
-            </ul>
+            <button type="button" className="canvas-fold canvas-warning-title" aria-expanded={warningsOpen} aria-controls="add-costs-warnings-list"
+              aria-label="Warnings" data-testid="add-costs-warnings-toggle" onClick={() => setWarningsOpen((o) => !o)}>
+              <Warning16Regular aria-hidden="true" />
+              <span>{`${warnings.length} warning(s) (they do not block Save):`}</span>
+              <ExpandChevron open={warningsOpen} />
+            </button>
+            {warningsOpen ? (
+              <ul id="add-costs-warnings-list" data-testid="add-costs-warnings-list">
+                {warnings.map((e) => <li key={`${e.rowKey}-${e.message}`}>{e.message}</li>)}
+              </ul>
+            ) : null}
           </div>
         ) : null}
 

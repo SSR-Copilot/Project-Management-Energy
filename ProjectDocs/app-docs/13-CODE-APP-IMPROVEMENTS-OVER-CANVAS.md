@@ -1141,6 +1141,12 @@ The user: "scan whole application settings … not same as canvas". Each screen 
 
 | Add Costs from Table | The Cost Paid By / mapping lines are drawn as a WARNING (amber box, warning icon, role "status", heading "N warning(s) (they do not block Save):"), no longer in the red box of the validation errors under "notice(s)". They never disable Save; a missing Cost Description stays an error that does. UT-ADDCOST-CPB-010, 011, 012 (CA-44) | **fixed** (new, no canvas equivalent; not seen on DEV) |
 
+## Add Costs from Table: the validation errors and the warnings each fold (3 Dec 2026, CA-45, D173) — fixed, awaiting approval
+
+| Screen | Change | Status |
+|---|---|---|
+| Add Costs from Table (CAPEX / DEVEX) | The "N validation error(s):" box and the "N warning(s) (they do not block Save):" box each have a heading that folds and unfolds its own list, independently of the other (the shared `ExpandChevron`, at the right end of the heading after the text; `aria-expanded`, `aria-controls`, aria-label "Validation errors" / "Warnings", test ids `add-costs-errors-toggle` / `add-costs-warnings-toggle`). Both start open. The count stays in the folded heading, so a blocking error is never out of sight; folding changes nothing about Save. The error box is built exactly like the warning box (tinted background, accent bar, icon, text, chevron at the right end, same spacing) and keeps its own red colours; the warnings keep amber (CA-46, UT-ADDCOST-FOLD-006). A section that empties opens again when its problem returns. The canvas shows its errors through an indicator and a pop-up, with no warnings. UT-ADDCOST-FOLD-001..005 | **fixed** (new; not seen in a browser) |
+
 ## Round: a half hidden by a binary representation error rounds up, as the canvas (25 Nov 2026) — reproduced
 
 | Screen | Change | Status |

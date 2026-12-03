@@ -544,6 +544,108 @@ describe("Add Cost from Table — all years, deferred read-back", () => {
     expect(saveButton()).toHaveProperty("disabled", false);
   });
 
+  /* CA-45: the validation errors and the warnings each fold on their own. */
+  const withBoth = async () => {
+    sheet = { data: { ...freshData(), payerDefaults: new Map([["sub-1", "SPV"]]) }, isFetching: false };
+    renderScreen();
+    expect(await screen.findByText(/1 warning\(s\)/)).toBeTruthy(); // the stored DevCo contract under an SPV-mapped sub-account
+    editCell(4, ""); // Depreciation cleared: the canvas "missing cost information" error, the row (and its warning) stays
+    await settle();
+    expect(screen.getByText(/1 validation error\(s\):/)).toBeTruthy();
+  };
+  const click = (id: string) => act(() => { fireEvent.click(screen.getByTestId(id)); });
+  const ERR = "add-costs-errors-toggle", WARN = "add-costs-warnings-toggle";
+  const ERR_LIST = "add-costs-errors-list", WARN_LIST = "add-costs-warnings-list";
+
+  it("UT-ADDCOST-FOLD-001 both sections start open, each with its own toggle (aria-label, test id, aria-expanded, the list it controls)", async () => {
+    await withBoth();
+    for (const [toggle, list, label] of [[ERR, ERR_LIST, "Validation errors"], [WARN, WARN_LIST, "Warnings"]] as const) {
+      const button = screen.getByTestId(toggle);
+      expect(button.getAttribute("aria-label")).toBe(label);
+      expect(button.getAttribute("aria-expanded")).toBe("true");
+      expect(button.getAttribute("aria-controls")).toBe(screen.getByTestId(list).id);
+      expect(screen.getByTestId(list).querySelectorAll("li").length).toBe(1);
+      // The chevron is the LAST thing in the heading, at its right end after the text (not before it).
+      expect(button.lastElementChild?.tagName.toLowerCase()).toBe("svg");
+    }
+    // Both headings: an icon first, then the text, then the chevron at the right end (CA-46: the errors follow the warnings).
+    const tags = (id: string) => Array.from(screen.getByTestId(id).children).map((c) => c.tagName.toLowerCase());
+    expect(tags(WARN)).toEqual(["svg", "span", "svg"]);
+    expect(tags(ERR)).toEqual(["svg", "span", "svg"]);
+  });
+
+  it("UT-ADDCOST-FOLD-006 (CA-46) the error box is built like the warning box and keeps its own colours: red for errors, amber for warnings", async () => {
+    await withBoth();
+    const error = screen.getByTestId("add-costs-validation-errors");
+    const warning = screen.getByTestId("add-costs-cost-paid-by-notices");
+    // Same structure: the heading button, then the list, in both.
+    const shape = (box: HTMLElement) => Array.from(box.children).map((c) => c.tagName.toLowerCase());
+    expect(shape(error)).toEqual(["button", "ul"]);
+    expect(shape(warning)).toEqual(["button", "ul"]);
+    // Same box treatment (one extra class each), different colour classes: the error stays `canvas-error` (red), the warning `canvas-warning` (amber).
+    expect(error.className.split(" ").sort()).toEqual(["canvas-error", "canvas-error-box"]);
+    expect(warning.className).toBe("canvas-warning");
+    expect(error.className).not.toContain("canvas-warning");
+    expect(warning.className).not.toContain("canvas-error");
+    // Their semantics stay different: an error is an alert, a warning a status.
+    expect(error.getAttribute("role")).toBe("alert");
+    expect(warning.getAttribute("role")).toBe("status");
+  });
+
+  it("UT-ADDCOST-FOLD-002 folding the errors hides their list only: the heading with its count stays, the warnings stay open", async () => {
+    await withBoth();
+    click(ERR);
+    expect(screen.queryByTestId(ERR_LIST)).toBeNull();
+    expect(screen.getByTestId(ERR).getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByText(/1 validation error\(s\):/)).toBeTruthy(); // the count is still in sight
+    expect(screen.getByTestId(WARN).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByTestId(WARN_LIST)).toBeTruthy();
+    click(ERR); // and open again
+    expect(screen.getByTestId(ERR_LIST)).toBeTruthy();
+    expect(screen.getByTestId(ERR).getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("UT-ADDCOST-FOLD-003 folding the warnings hides their list only: the errors stay open", async () => {
+    await withBoth();
+    click(WARN);
+    expect(screen.queryByTestId(WARN_LIST)).toBeNull();
+    expect(screen.getByTestId(WARN).getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByText(/1 warning\(s\) \(they do not block Save\):/)).toBeTruthy();
+    expect(screen.getByTestId(ERR).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByTestId(ERR_LIST)).toBeTruthy();
+    click(ERR); // both folded at once is fine
+    expect(screen.queryByTestId(ERR_LIST)).toBeNull();
+    expect(screen.queryByTestId(WARN_LIST)).toBeNull();
+  });
+
+  it("UT-ADDCOST-FOLD-004 a fold changes nothing about Save: the error still disables it, folded or not; the warning never does", async () => {
+    await withBoth();
+    expect(saveButton()).toHaveProperty("disabled", true);
+    click(ERR);
+    expect(saveButton()).toHaveProperty("disabled", true); // the error is folded, it still blocks
+    click(WARN);
+    expect(saveButton()).toHaveProperty("disabled", true);
+    editCell(4, "Yes"); // Depreciation back: the error goes, the warning stays folded, Save is possible
+    await settle();
+    expect(screen.queryByText(/validation error\(s\)/)).toBeNull();
+    expect(screen.getByTestId(WARN).getAttribute("aria-expanded")).toBe("false");
+    expect(saveButton()).toHaveProperty("disabled", false);
+  });
+
+  it("UT-ADDCOST-FOLD-005 a section that empties starts open again when its problem comes back; one that never emptied keeps its fold", async () => {
+    await withBoth();
+    click(ERR); click(WARN);
+    editCell(4, "Yes"); // the error is fixed: its box goes
+    await settle();
+    expect(screen.queryByTestId(ERR)).toBeNull();
+    expect(screen.getByTestId(WARN).getAttribute("aria-expanded")).toBe("false"); // the warning never went away: still folded
+    editCell(4, ""); // the problem comes back
+    await settle();
+    expect(screen.getByTestId(ERR).getAttribute("aria-expanded")).toBe("true"); // open again, not behind the old fold
+    expect(screen.getByTestId(ERR_LIST)).toBeTruthy();
+    expect(screen.getByTestId(WARN).getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("UT-ADDCOST-CPB-011 no warning when the mapping agrees with the stored contract, or the sub-account has no mapping", async () => {
     sheet = { data: { ...freshData(), payerDefaults: new Map([["sub-1", "DevCo"]]) }, isFetching: false };
     const { unmount } = renderScreen();

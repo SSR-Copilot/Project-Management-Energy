@@ -752,7 +752,19 @@
    amber, so it is not read as one of the red validation errors, which block Save; a warning never does. */
 .canvas-warning { color: #8a4b08; background: #fff4ce; border-left: 3px solid #f7630c; padding: 8px 20px; font-size: 13px; }
 .canvas-warning ul { margin: 4px 0 0; }
+/* CA-46: the validation errors in the same box as the warnings (background tint, accent bar, spacing), in the error colours: the red text
+   of `.canvas-error` (#a4262c), a light red tint and a red bar. Only the validation list, not the other `.canvas-error` messages.
+   The tint was #fdf3f4 (Fluent colorPaletteRedBackground1) and is a little darker, #f9e0e2, so the box stands out as an error; the text
+   keeps its red: contrast #a4262c on #f9e0e2 is 5.8:1 (WCAG AA needs 4.5:1), pinned by UT-ERRBOX-001. */
+.canvas-error-box { background: #f9e0e2; border-left: 3px solid #a4262c; }
+.canvas-error-box ul { margin: 4px 0 0; }
 .canvas-warning-title { display: flex; align-items: center; gap: 6px; }
+/* CA-45: the heading of a folding validation box (errors, warnings) is a button that looks like the text it was. */
+.canvas-fold { display: flex; align-items: center; gap: 6px; width: 100%; padding: 0; margin: 0; border: 0; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer; }
+/* The text takes the row and the chevron sits at its right end (the fold control of the Cost cards, rule 21), after the text. */
+.canvas-fold > span { flex: 1; }
+.canvas-fold:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .add-cost-table .canvas-warning { flex-shrink: 0; max-height: 25%; overflow: auto; }
 .add-cost-table-grid { flex: 1; min-height: 0; overflow: auto; }
 /* Spacing measured against the canvas pop-up (screenshots, 16 Nov 2026):
