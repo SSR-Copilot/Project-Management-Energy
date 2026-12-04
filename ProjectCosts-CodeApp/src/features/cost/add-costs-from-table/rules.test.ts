@@ -4,7 +4,7 @@ import {
   sheetYearRange, referenceYears, uniqueId, costUniqueId, devCoSpvDefault, resolveRow,
   sheetTitle, buildInitialSheet, costPaidByText,
   validateDuplicateSubaccounts, validateCostOnAccount, validateDuplicateContracts,
-  validateMissingMetadata, validateCostPaidBy, validateCostDescription, warnCostPaidByDiffers, COST_PAID_BY_NOTICE_ONLY_FOR_CHANGES, validateStandardWord, validateContractHasCost, validateSheet,
+  validateMissingMetadata, validateCostPaidBy, validateCostDescription, warnCostPaidByDiffers, COST_PAID_BY_NOTICE_ONLY_FOR_CHANGES, DEPRECIATION_VAT_OWN_MESSAGES, validateStandardWord, validateContractHasCost, validateSheet,
   sheetIsWritable, rowSignature, rowChanged, diffRows, costTypeFromText, isEditedFromPcf,
   initialContractSource, contractUpserts, costWrites, recomputeContractTotal,
   planContractDeletions, planContractDeletionsCanvasParity, canOpenBulkEdit, canSaveBulkEdit,
@@ -356,7 +356,31 @@ describe("validateMissingMetadata", () => {
     expect(validateMissingMetadata([row({ costPaidBy: null })])).toHaveLength(0);
     expect(validateMissingMetadata([row()])).toHaveLength(0);
     expect(validateMissingMetadata([row({ applyVat: "" })])[0]?.message)
-      .toContain(ADDCOST_MSG.missingMetadata);
+      .toContain(ADDCOST_MSG.applyVatMissing);
+  });
+
+  it("UT-ADDCOST-META-001 a blank Depreciation and a blank Apply VAT each get their own line, naming the sub-account, the contract and the field (CA-47)", () => {
+    const r = row({ description: "LOT 1", depreciation: null, applyVat: null });
+    expect(validateMissingMetadata([r]).map((e) => e.message)).toEqual([
+      `${uniqueId(r)} - LOT 1 : Depreciation is missing. Please select Yes or No.`,
+      `${uniqueId(r)} - LOT 1 : Apply VAT is missing. Please select Yes or No.`,
+    ]);
+    expect(validateMissingMetadata([row({ description: "LOT 1", depreciation: null })]).map((e) => e.message))
+      .toEqual([expect.stringMatching(/ - LOT 1 : Depreciation is missing\./)]);
+    expect(validateMissingMetadata([row({ description: "LOT 1", applyVat: null })]).map((e) => e.message))
+      .toEqual([expect.stringMatching(/ - LOT 1 : Apply VAT is missing\./)]);
+  });
+
+  it("UT-ADDCOST-META-002 the four blank-field errors share one shape: '<sub-account>[ - <contract>] : <Field> is missing. Please …'", () => {
+    expect(ADDCOST_MSG.costDescriptionRequired).toBe(" : Cost Description is missing. Please enter a description.");
+    expect(ADDCOST_MSG.costPaidByMissing).toBe(" : Cost Paid By is missing or is not DevCo or SPV. Please select DevCo or SPV.");
+    expect(ADDCOST_MSG.depreciationMissing).toBe(" : Depreciation is missing. Please select Yes or No.");
+    expect(ADDCOST_MSG.applyVatMissing).toBe(" : Apply VAT is missing. Please select Yes or No.");
+    for (const m of [ADDCOST_MSG.costDescriptionRequired, ADDCOST_MSG.costPaidByMissing, ADDCOST_MSG.depreciationMissing, ADDCOST_MSG.applyVatMissing]) {
+      expect(m).toMatch(/^ : [A-Za-z ]+ is missing.* Please (select|enter) .+\.$/);
+    }
+    expect(ADDCOST_MSG.noCost).toBe(" : Each cost item must be assigned a cost."); // the empty-cost line is not part of the family
+    expect(DEPRECIATION_VAT_OWN_MESSAGES).toBe(true);
   });
 });
 
@@ -373,8 +397,8 @@ describe("validateCostDescription (CA-39): a contract row without a Cost Descrip
 
   it("UT-ADDCOST-DESC-001 an Add Row row (Depreciation and Apply VAT 'Yes', no description) is refused, naming its sub-account", () => {
     const errors = validateCostDescription(base(["", "", "My Cost", "DevCo", "Yes", "No", "5"], ["", "", "", "SPV", "Yes", "Yes", ""]));
-    expect(errors.map((e) => e.message)).toEqual(["80000_0 - Turbine : Cost description required."]);
-    expect(ADDCOST_MSG.costDescriptionRequired).toBe(" : Cost description required.");
+    expect(errors.map((e) => e.message)).toEqual(["80000_0 - Turbine : Cost Description is missing. Please enter a description."]);
+    expect(ADDCOST_MSG.costDescriptionRequired).toBe(" : Cost Description is missing. Please enter a description.");
     expect(errors[0]).toMatchObject({ accountNumber: "80000_0", accountName: "Turbine" });
   });
 
@@ -397,15 +421,15 @@ describe("validateCostDescription (CA-39): a contract row without a Cost Descrip
       r("", "", "", "DevCo", "Yes", "Yes", ""),
     ];
     expect(validateCostDescription(grid).map((e) => e.message)).toEqual([
-      "80000_0 - Turbine : Cost description required.",
-      "80001_0 - Cabling : Cost description required.",
+      "80000_0 - Turbine : Cost Description is missing. Please enter a description.",
+      "80001_0 - Cabling : Cost Description is missing. Please enter a description.",
     ]);
   });
 
   it("UT-ADDCOST-DESC-005 the header row is never a contract row; a row with no label above it is named by its position", () => {
     expect(validateCostDescription([r("Account Number", "Account Name", "", "Cost Paid By", "", "", "")])).toEqual([]);
     const orphan = [r("Account Number", "Account Name", "Cost Description"), r("", "", "", "DevCo", "Yes", "Yes")];
-    expect(validateCostDescription(orphan).map((e) => e.message)).toEqual(["Row 1 : Cost description required."]);
+    expect(validateCostDescription(orphan).map((e) => e.message)).toEqual(["Row 1 : Cost Description is missing. Please enter a description."]);
   });
 
   it("UT-ADDCOST-DESC-006 a number or a name makes it a label row, as the sheet reads it, so it is not reported", () => {
@@ -435,12 +459,12 @@ describe("Cost Paid By validation and notices (CA-38)", () => {
     expect(ADDCOST_MSG.costPaidByMissing).toBe(" : Cost Paid By is missing or is not DevCo or SPV. Please select DevCo or SPV.");
   });
 
-  it("UT-ADDCOST-CPB-002 validateSheet carries it (so Save is refused), and a missing Depreciation keeps the canvas text", () => {
+  it("UT-ADDCOST-CPB-002 validateSheet carries it (so Save is refused), and a missing Depreciation has its own line (CA-47)", () => {
     const blank = validateSheet([row({ costPaidBy: null, months: [5, ...emptyMonths().slice(1)] })]);
     expect(blank.map((e) => e.message)).toEqual([expect.stringContaining(ADDCOST_MSG.costPaidByMissing)]);
     const both = validateSheet([row({ costPaidBy: null, depreciation: null, months: [5, ...emptyMonths().slice(1)] })]);
     expect(both).toHaveLength(2);
-    expect(both.some((e) => e.message.endsWith(ADDCOST_MSG.missingMetadata))).toBe(true);
+    expect(both.some((e) => e.message.endsWith(ADDCOST_MSG.depreciationMissing))).toBe(true);
     expect(validateSheet([row({ months: [5, ...emptyMonths().slice(1)] })])).toHaveLength(0);
   });
 

@@ -103,7 +103,14 @@ export const ADDCOST_MSG = {
   subAccountUnavailable: " : Sub-account not found in this category or inactive. Please remove its rows.",
   duplicateContract:
     " :- There cannot be two contracts with the same name under the same sub-account.",
+  /** Canvas text, one line per sub-account for a blank Depreciation or Apply VAT. Only used when `DEPRECIATION_VAT_OWN_MESSAGES` is off. */
   missingMetadata: " : Please fill out the missing cost information.",
+  /**
+   * DIVERGENCE (CA-47, 4 Dec 2026): one line per field, one shape for all four blank-field errors (Cost Description, Cost Paid By,
+   * Depreciation, Apply VAT): "<sub-account> - <contract> : <Field> is missing. Please <select|enter> …". NEW — no canvas equivalent.
+   */
+  depreciationMissing: " : Depreciation is missing. Please select Yes or No.",
+  applyVatMissing: " : Apply VAT is missing. Please select Yes or No.",
   /**
    * DIVERGENCE (CA-38): the canvas folds a blank Cost Paid By into `missingMetadata` above, which names neither the field nor the
    * row. A blank Cost Paid By now has its own message, in the same list and the same shape as the others. A value that is not
@@ -122,7 +129,7 @@ export const ADDCOST_MSG = {
    * row silently (`sanitizeSpreadsheetData`), so it was neither saved nor reported. Same shape as the other lines:
    * "<number - name>" then this text.
    */
-  costDescriptionRequired: " : Cost description required.",
+  costDescriptionRequired: " : Cost Description is missing. Please enter a description.",
   /** NEW — no canvas equivalent: guards the reserved contract name "Standard". */
   standardReserved:
     ' : The term "Standard" is applicable only for system-prefilled contracts.',
@@ -660,10 +667,23 @@ export function validateDuplicateContracts(rows: readonly SheetRow[]): Validatio
  * blank Cost Paid By is `validateCostPaidBy`'s, with a message that says what is missing.
  */
 export function validateMissingMetadata(rows: readonly SheetRow[]): ValidationError[] {
-  return rows
-    .filter((r) => isBlank(r.depreciation) || isBlank(r.applyVat))
-    .map((r) => ({ ...key(r), message: `${uniqueId(r)}${ADDCOST_MSG.missingMetadata}` }));
+  if (!DEPRECIATION_VAT_OWN_MESSAGES) {
+    return rows
+      .filter((r) => isBlank(r.depreciation) || isBlank(r.applyVat))
+      .map((r) => ({ ...key(r), message: `${uniqueId(r)}${ADDCOST_MSG.missingMetadata}` }));
+  }
+  return rows.flatMap((r) => [
+    ...(isBlank(r.depreciation) ? [{ ...key(r), message: `${rowLabel(r)}${ADDCOST_MSG.depreciationMissing}` }] : []),
+    ...(isBlank(r.applyVat) ? [{ ...key(r), message: `${rowLabel(r)}${ADDCOST_MSG.applyVatMissing}` }] : []),
+  ]);
 }
+
+/**
+ * DIVERGENCE (CA-47, product owner, 4 Dec 2026): `true` gives a blank Depreciation and a blank Apply VAT each their own line, naming
+ * the sub-account, the contract and the field, in the same shape as the Cost Paid By and Cost Description lines. `false` is the
+ * canvas: one line per sub-account, "Please fill out the missing cost information.", for either field.
+ */
+export const DEPRECIATION_VAT_OWN_MESSAGES = true;
 
 /** The row, named the way a validation line names it: sub-account and contract. */
 const rowLabel = (r: SheetRow): string => `${uniqueId(r)} - ${r.description}`;

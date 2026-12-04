@@ -459,7 +459,7 @@ describe("Add Cost from Table — all years, deferred read-back", () => {
   });
 
   /* CA-39: a row without a Cost Description is reported as the sheet changes, like the other validations. */
-  const DESC_MSG = "80000_0 - Turbine : Cost description required.";
+  const DESC_MSG = "80000_0 - Turbine : Cost Description is missing. Please enter a description.";
   const settle = () => act(async () => { await new Promise((r) => setTimeout(r, READ_BACK_DELAY_MS + 50)); });
 
   it("UT-ADDCOST-DESC-010 clearing a contract's description shows 'Cost description required' once the grid is still, and Save is refused", async () => {
@@ -504,7 +504,7 @@ describe("Add Cost from Table — all years, deferred read-back", () => {
 
   it("UT-ADDCOST-DESC-014 a freshly loaded sheet shows none", () => {
     renderScreen();
-    expect(screen.queryByText(/Cost description required/)).toBeNull();
+    expect(screen.queryByText(/Cost Description is missing/)).toBeNull();
     expect(validationBanner()).toBeNull();
   });
 
@@ -534,12 +534,12 @@ describe("Add Cost from Table — all years, deferred read-back", () => {
     expect(saveButton()).toHaveProperty("disabled", false); // the mismatch alone: Save is possible
     editCell(2, ""); // the Cost Description cleared
     await settle();
-    expect(screen.getByText("80000_0 - Turbine : Cost description required.")).toBeTruthy();
+    expect(screen.getByText("80000_0 - Turbine : Cost Description is missing. Please enter a description.")).toBeTruthy();
     // (the only contract has no description now, so its row is out of the mapping check and its warning goes with it)
     expect(saveButton()).toHaveProperty("disabled", true); // the description error disables Save
     editCell(2, "My Cost"); // description restored: the error goes, the mismatch warning is back, Save is possible again
     await settle();
-    expect(screen.queryByText(/Cost description required/)).toBeNull();
+    expect(screen.queryByText(/Cost Description is missing/)).toBeNull();
     expect(await screen.findByText(warning)).toBeTruthy();
     expect(saveButton()).toHaveProperty("disabled", false);
   });
@@ -549,7 +549,7 @@ describe("Add Cost from Table — all years, deferred read-back", () => {
     sheet = { data: { ...freshData(), payerDefaults: new Map([["sub-1", "SPV"]]) }, isFetching: false };
     renderScreen();
     expect(await screen.findByText(/1 warning\(s\)/)).toBeTruthy(); // the stored DevCo contract under an SPV-mapped sub-account
-    editCell(4, ""); // Depreciation cleared: the canvas "missing cost information" error, the row (and its warning) stays
+    editCell(4, ""); // Depreciation cleared: the Depreciation "is missing" error, the row (and its warning) stays
     await settle();
     expect(screen.getByText(/1 validation error\(s\):/)).toBeTruthy();
   };

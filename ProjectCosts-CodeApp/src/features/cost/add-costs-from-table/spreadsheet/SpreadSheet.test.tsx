@@ -413,7 +413,7 @@ describe("SpreadSheetComp whole-worksheet paste (CA-34)", () => {
     const sheetRows = outputRowsToSheetRows(gridToJson(after, "2025"), [], []);
     const missing = validateMissingMetadata(sheetRows);
     expect(missing.length).toBeGreaterThan(0);
-    expect(missing.every((e) => e.message.endsWith(ADDCOST_MSG.missingMetadata))).toBe(true);
+    expect(missing.every((e) => e.message.endsWith(ADDCOST_MSG.applyVatMissing))).toBe(true);
     // And only that one contract: its three years' rows are the only ones missing a value.
     expect(sheetRows.filter((r) => r.applyVat === null).every((r) => r.description === "6")).toBe(true);
   });
