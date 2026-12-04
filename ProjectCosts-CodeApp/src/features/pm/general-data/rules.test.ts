@@ -624,6 +624,21 @@ describe("UT-GDATA start-cluster classification and the cluster panel", () => {
     expect(clearSkippedMilestones(panel.dates, 3)[PROJECT_COL.isApplicationSubmittedStd]).toBeUndefined();
   });
 
+  it("UT-GDATA-040b CA-48 a cluster date that carries a time is written as yyyy-mm-dd (Edm.Date refuses a timestamp); blank is null", () => {
+    const panel = openClusterPanel(withDates({ startCluster: 2 }), acquired(3));
+    const stamped = { ...panel, dates: { ...panel.dates, cluster3: "2027-06-01T00:00:00Z", cluster4: "2027-09-01T00:00:00.000Z" } };
+    const patch = clusterPanelPatch(stamped);
+    expect(patch[PROJECT_COL.applicationSubmitted]).toBe("2027-06-01");
+    expect(patch[PROJECT_COL.legallyBindingPermits]).toBe("2027-09-01");
+    // the Milestones screen's variant shares the rule
+    const skipped = clearSkippedMilestones({ startDate: "2026-01-05T00:00:00Z", cluster1: "", cluster2: null, cluster3: "2027-06-01T00:00:00Z", cluster4: "2027-09-01" }, 0);
+    expect(skipped[PROJECT_COL.projectStartDate]).toBe("2026-01-05");
+    expect(skipped[PROJECT_COL.feasibilityStudies]).toBeNull();
+    expect(skipped[PROJECT_COL.projectDevelopmentStarted]).toBeNull();
+    expect(skipped[PROJECT_COL.applicationSubmitted]).toBe("2027-06-01");
+    expect(skipped[PROJECT_COL.legallyBindingPermits]).toBe("2027-09-01");
+  });
+
   it("UT-GDATA-075 CalendarAdd: Wind/PV only, previous date + average duration, marked standard", () => {
     const panel = { ...openClusterPanel(project({ startCluster: 4, feasibilityStudies: "2026-01-31" }), acquired(1)) };
     expect(calendarAddVisible("cluster2", panel, 952850000)).toBe(true);

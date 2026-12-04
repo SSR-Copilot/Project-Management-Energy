@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { ES, CHOICE } from "@/data/dataverseNames";
+import { dateColumn } from "@/data/odata";
 import { PROJECT_COL } from "@/features/pm/general-data/rules";
 import {
   MILESTONE_KEYS, emptyMilestoneDates, validateMilestones, validateFarmdown,
@@ -1138,5 +1139,66 @@ describe("UT-MSTONE-DVOPT PB-12 the generator-type updates go out together", () 
       expect(error).not.toBeNull();
       expect(sent.filter((id) => id === "p-1")).toHaveLength(1); // the first project patch only: no plant-cost PATCH
     }
+  });
+});
+
+/* ═══════════════════════════════════════ CA-48: a date-only column is written as yyyy-mm-dd */
+
+describe("UT-MSTONE-DATECOL CA-48 the project's date-only columns never receive a timestamp", () => {
+  const stamp = (d: string) => `${d}T00:00:00Z`;
+  const stamped = (): MilestoneDates => Object.fromEntries(
+    Object.entries(CHAIN).map(([k, v]) => [k, stamp(v as string)]),
+  ) as MilestoneDates;
+  const COLUMNS = [
+    PROJECT_COL.projectStartDate, PROJECT_COL.feasibilityStudies, PROJECT_COL.projectDevelopmentStarted,
+    PROJECT_COL.applicationSubmitted, PROJECT_COL.legallyBindingPermits, PROJECT_COL.fid, PROJECT_COL.construction,
+    PROJECT_COL.cod, PROJECT_COL.endDate, PROJECT_COL.salesStartDate, PROJECT_COL.salesCompleted,
+  ];
+  const patchOf = (d: MilestoneDates, startCluster = 0) => planSaveMilestones({
+    project: project({ startCluster }), form: formOf({ dates: d }), repricedGenerators: null, revenueDraft: null, language: "en-US",
+  }).writes[0]!.data as Record<string, unknown>;
+
+  it("UT-MSTONE-DATECOL-001 all eleven columns of the save go out as yyyy-mm-dd, whatever the form holds (the 'Edm.Date' error of the Acuried project)", () => {
+    const data = patchOf(stamped());
+    expect(COLUMNS.map((c) => data[c])).toEqual(Object.values(CHAIN));
+    for (const c of COLUMNS) expect(String(data[c])).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("UT-MSTONE-DATECOL-002 a plain yyyy-mm-dd is unchanged; a blank date clears the column (null), a skipped cluster stays null", () => {
+    expect(COLUMNS.map((c) => patchOf(dates())[c])).toEqual(Object.values(CHAIN));
+    const blank = patchOf(dates({ SalesStartDate: "", StartCompleted: null, EndDate: "  " }));
+    expect(blank[PROJECT_COL.salesStartDate]).toBeNull();
+    expect(blank[PROJECT_COL.salesCompleted]).toBeNull();
+    expect(blank[PROJECT_COL.endDate]).toBeNull();
+    const fromCluster3 = patchOf(stamped(), 3);
+    expect(fromCluster3[PROJECT_COL.projectStartDate]).toBeNull();
+    expect(fromCluster3[PROJECT_COL.feasibilityStudies]).toBeNull();
+    expect(fromCluster3[PROJECT_COL.projectDevelopmentStarted]).toBeNull(); // start cluster 3 skips clusters 1 and 2 as well
+    expect(fromCluster3[PROJECT_COL.applicationSubmitted]).toBe("2027-06-01"); // the first kept cluster date, timestamp removed
+  });
+
+  it("UT-MSTONE-DATECOL-004 the reported case: an Acquired project (start cluster 4, End Date blank, Acquisition Date 10 Dec 2026) saved untouched writes the day, not the time", () => {
+    const blankChain = dates({
+      FeasibilityStudies: null, ProjectDevelopmentStarted: null, ApplicationSubmitted: null, LegallyBindingPermits: null,
+      FinalInvestmentDecision: null, Construction: null, OperationsStartDate: null, EndDate: null, SalesStartDate: null, StartCompleted: null,
+    });
+    const p = project({ startCluster: 4, acquisitionDate: "2026-12-10T00:00:00Z", dates: blankChain });
+    const form = initialForm(p);
+    // the form is seeded from the stored Acquisition Date, untouched and as read: the start cluster's own date (Cluster 4: Legally Binding Permits)
+    expect(form.dates.LegallyBindingPermits).toBe("2026-12-10T00:00:00Z");
+    const data = planSaveMilestones({ project: p, form, repricedGenerators: null, revenueDraft: null, language: "en-US" })
+      .writes[0]!.data as Record<string, unknown>;
+    expect(data[PROJECT_COL.legallyBindingPermits]).toBe("2026-12-10"); // was "2026-12-10T00:00:00Z": Edm.Date refused it
+    expect(data[PROJECT_COL.endDate]).toBeNull();
+    for (const c of COLUMNS) expect(String(data[c] ?? "")).not.toMatch(/T\d{2}:/);
+  });
+  it("UT-MSTONE-DATECOL-003 dateColumn: the ten-character day wins for a time with or without milliseconds; text that is no date is left for Dataverse to refuse", () => {
+    expect(dateColumn("2026-12-10T00:00:00Z")).toBe("2026-12-10");
+    expect(dateColumn("2026-12-10T00:00:00.000Z")).toBe("2026-12-10");
+    expect(dateColumn("2026-12-10")).toBe("2026-12-10");
+    expect(dateColumn(null)).toBeNull();
+    expect(dateColumn(undefined)).toBeNull();
+    expect(dateColumn("")).toBeNull();
+    expect(dateColumn("not a date")).toBe("not a date");
   });
 });

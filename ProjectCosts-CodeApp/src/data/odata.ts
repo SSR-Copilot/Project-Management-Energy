@@ -105,6 +105,20 @@ export { dateOnly } from "@/domain/dates";
 export const dateOnlyOf = (value: unknown): string | null =>
   typeof value === "string" && value.length >= 10 ? value.slice(0, 10) : null;
 
+/**
+ * The value to WRITE to a Date-Only (`Edm.Date`) column from a date held as text (CA-48, 4 Dec 2026).
+ *
+ * Dataverse refuses `2026-12-10T00:00:00Z` for such a column ("Cannot convert the literal … to the expected type 'Edm.Date'", HTTP 400)
+ * and the whole save fails. A date held as text may carry a time when it came from a date-time source, so every write of a date-only
+ * column goes through here: blank (null, undefined, "", spaces) is `null`, which clears the column; text that starts with `yyyy-mm-dd`
+ * keeps those ten characters (the same part `dateOnlyOf` and `localDayOf` read; a UTC-midnight value is the day Dataverse stored);
+ * any other text is returned as is, so Dataverse still reports a value that is no date at all.
+ */
+export const dateColumn = (value: string | null | undefined): string | null => {
+  if (value === null || value === undefined || value.trim() === "") return null;
+  return /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : value;
+};
+
 /** Dataverse `statecode` 0 = Active for every custom table in this solution. */
 export const ACTIVE = "statecode eq 0";
 

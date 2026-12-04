@@ -44,7 +44,7 @@ import { foundationCostAdded, foundationCostAddedBooleanReading } from "@/domain
 import { dateFormat } from "@/domain/locale";
 import { DATE_PICKER_FORMAT, MODERN_DATE_PICKER_FORMAT, type CanvasDateFormat } from "@/domain/canvasDate";
 import { ES, CHOICE, CHOICE_FINANCE } from "@/data/dataverseNames";
-import { dateOnly } from "@/data/odata";
+import { dateColumn, dateOnly } from "@/data/odata";
 import { together, type PlannedWrite, type WritePlan } from "@/data/writePlan";
 import { milestonesRepriceTogether } from "./milestonesPerfFlags";
 import type { MilestoneAssumptionValues } from "@/data/milestoneDurations";
@@ -1367,12 +1367,14 @@ export function planSaveMilestones(ctx: MilestoneSaveContext): MilestoneSavePlan
       cluster4: dates.LegallyBindingPermits,
     }, n),
 
-    [PROJECT_COL.fid]: dates.FinalInvestmentDecision,
-    [PROJECT_COL.construction]: dates.Construction,
-    [PROJECT_COL.cod]: dates.OperationsStartDate,
-    [PROJECT_COL.endDate]: dates.EndDate,
-    [PROJECT_COL.salesStartDate]: dates.SalesStartDate,
-    [PROJECT_COL.salesCompleted]: dates.StartCompleted,
+    // CA-48: every date-only column goes through `dateColumn`: a date that carries a time ("2026-12-10T00:00:00Z") made Dataverse
+    // refuse the whole save ("Cannot convert the literal … to the expected type 'Edm.Date'").
+    [PROJECT_COL.fid]: dateColumn(dates.FinalInvestmentDecision),
+    [PROJECT_COL.construction]: dateColumn(dates.Construction),
+    [PROJECT_COL.cod]: dateColumn(dates.OperationsStartDate),
+    [PROJECT_COL.endDate]: dateColumn(dates.EndDate),
+    [PROJECT_COL.salesStartDate]: dateColumn(dates.SalesStartDate),
+    [PROJECT_COL.salesCompleted]: dateColumn(dates.StartCompleted),
 
     // The three thresholded flags are already handled by clearSkippedMilestones; these
     // set them where the threshold was NOT reached.

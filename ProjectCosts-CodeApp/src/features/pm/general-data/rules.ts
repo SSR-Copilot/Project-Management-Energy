@@ -25,7 +25,7 @@ import {
 } from "@/domain/powerFxNumeric";
 import { addMonths } from "@/domain/dates";
 import { localeInfo } from "@/domain/locale";
-import { dateOnly } from "@/data/odata";
+import { dateColumn, dateOnly } from "@/data/odata";
 import { ES, CHOICE, TERRAIN_SIZE_COUNTRY_KEY } from "@/data/dataverseNames";
 import type { PlannedWrite, WritePlan } from "@/data/writePlan";
 import { refusePlan } from "@/data/writePlan";
@@ -1716,12 +1716,13 @@ export function clearSkippedMilestones(
   dates: Pick<ClusterPanelDates, "startDate" | "cluster1" | "cluster2" | "cluster3" | "cluster4">,
   startClusterNo: number,
 ): Record<string, unknown> {
+  // CA-48: every date-only column goes through `dateColumn`, so a date that carries a time cannot fail the save.
   const patch: Record<string, unknown> = {
-    [PROJECT_COL.projectStartDate]: startClusterNo >= 1 ? null : dates.startDate,
-    [PROJECT_COL.feasibilityStudies]: startClusterNo >= 2 ? null : dates.cluster1,
-    [PROJECT_COL.projectDevelopmentStarted]: startClusterNo >= 3 ? null : dates.cluster2,
-    [PROJECT_COL.applicationSubmitted]: startClusterNo >= 4 ? null : dates.cluster3,
-    [PROJECT_COL.legallyBindingPermits]: startClusterNo >= 5 ? null : dates.cluster4,
+    [PROJECT_COL.projectStartDate]: startClusterNo >= 1 ? null : dateColumn(dates.startDate),
+    [PROJECT_COL.feasibilityStudies]: startClusterNo >= 2 ? null : dateColumn(dates.cluster1),
+    [PROJECT_COL.projectDevelopmentStarted]: startClusterNo >= 3 ? null : dateColumn(dates.cluster2),
+    [PROJECT_COL.applicationSubmitted]: startClusterNo >= 4 ? null : dateColumn(dates.cluster3),
+    [PROJECT_COL.legallyBindingPermits]: startClusterNo >= 5 ? null : dateColumn(dates.cluster4),
   };
   if (startClusterNo >= 3) patch[PROJECT_COL.isProjectDevelopmentStd] = false;
   if (startClusterNo >= 4) patch[PROJECT_COL.isApplicationSubmittedStd] = false;
@@ -1738,13 +1739,13 @@ export function clusterPanelPatch(panel: ClusterPanelState): Record<string, unkn
   const n = panel.newNo;
   const d = panel.dates;
   return {
-    [PROJECT_COL.projectStartDate]: n >= 1 ? null : d.startDate,
-    [PROJECT_COL.feasibilityStudies]: n >= 2 ? null : d.cluster1,
-    [PROJECT_COL.projectDevelopmentStarted]: n >= 3 ? null : d.cluster2,
+    [PROJECT_COL.projectStartDate]: n >= 1 ? null : dateColumn(d.startDate),
+    [PROJECT_COL.feasibilityStudies]: n >= 2 ? null : dateColumn(d.cluster1),
+    [PROJECT_COL.projectDevelopmentStarted]: n >= 3 ? null : dateColumn(d.cluster2),
     [PROJECT_COL.isProjectDevelopmentStd]: n >= 3 ? false : null,
-    [PROJECT_COL.applicationSubmitted]: n >= 4 ? null : d.cluster3,
+    [PROJECT_COL.applicationSubmitted]: n >= 4 ? null : dateColumn(d.cluster3),
     [PROJECT_COL.isApplicationSubmittedStd]: n >= 4 ? false : null,
-    [PROJECT_COL.legallyBindingPermits]: n >= 5 ? null : d.cluster4,
+    [PROJECT_COL.legallyBindingPermits]: n >= 5 ? null : dateColumn(d.cluster4),
     [PROJECT_COL.isLegallyBindingPermitsStd]: n >= 5 ? false : null,
   };
 }
@@ -1890,7 +1891,7 @@ export function buildProjectPatch(
     [PROJECT_COL.developmentType]: form.developmentType,
     // 'Start Cluster': If(Acquired, drp.Selected.Value, 'Cluster States'.Greenfield)
     [PROJECT_COL.startCluster]: acquired ? form.startCluster : CHOICE.clusterState.greenfield,
-    [PROJECT_COL.acquisitionDate]: acquired ? form.acquisitionDate : null,
+    [PROJECT_COL.acquisitionDate]: acquired ? dateColumn(form.acquisitionDate) : null,
     // fn_Numeric_With_Separtors.toNumber(text) — the grouped text back to a number.
     [PROJECT_COL.acquisitionPrice]: acquired ? numericOf(withoutGrouping(form.acquisitionPrice, lang), lang) : null,
   };
