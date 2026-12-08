@@ -60,7 +60,7 @@ import {
 import type { GridCallback } from "./pcf/ui/GridRenderer";
 import {
   clusterBoundaries, clusterDurations, costAllowedStart, canGoNextYear, canGoPreviousYear,
-  clusterBandDates, navigationWindow, panelYears, projectPeriods, synthesiseClusterDates,
+  clusterBandDates, dropdownYearWindow, navigationWindow, panelYears, projectPeriods, synthesiseClusterDates,
 } from "./clusters";
 import {
   DESCRIPTION_MAX_LENGTH, FREQUENCY_OPTIONS,
@@ -334,7 +334,14 @@ export default function CapexCostsScreen() {
   const [pickedYear, setYear] = useState<number | null>(null);
   /** `gblSelectedProjectYear` — the user's pick, else the `App.OnStart` seed. */
   const rawYear = pickedYear ?? onStartSelectedYear(project ?? {}, startClusterNo);
-  const window = navigationWindow(project ?? {}, clusters, allowedStart.year, rawYear);
+  /** The canvas window: still what the cluster band dates fall back on (`clusterBandDates`). */
+  const canvasWindow = navigationWindow(project ?? {}, clusters, allowedStart.year, rawYear);
+  /**
+   * D182 (PBI 15442): the dropdown, the ◀ ▶ arrows and the clamp use the SAME years as the Add / Edit panel's gallery
+   * (`dropdownYearWindow`); a year that already carries a payment stays listed.
+   */
+  const bookedYears = useMemo(() => [...new Set((book?.lines ?? []).flatMap(l => l.payments.map(p => p.year)))], [book]);
+  const window = dropdownYearWindow(project ?? {}, clusters, allowedStart.year, rawYear, bookedYears);
   /*
    * `Coalesce(gblSelectedProjectYear, locCostAllowedStartYear, locNavigationMinYear,
    * Year(Today()))`, clamped — NOT `Year(Today())` on its own, which opened a 2015-2019
@@ -1059,7 +1066,7 @@ export default function CapexCostsScreen() {
       {toolbar}
       <PcfGrid key={category} accounts={categoryAccounts}
         lines={book.lines} year={year} showEmpty={showEmpty} showPlanned={showPlanned}
-        payer={payer} clusterDates={clusterBandDates(boundaries, window.min)} standardOptions={pcfStandardOptions}
+        payer={payer} clusterDates={clusterBandDates(boundaries, canvasWindow.min)} standardOptions={pcfStandardOptions}
         commentFlags={commentFlags} onAction={onAction}
         // CA-16: the grid greys its write menu items while `gridActionAllowed` would ignore them.
         writeActionsDisabled={writesDisabled} />

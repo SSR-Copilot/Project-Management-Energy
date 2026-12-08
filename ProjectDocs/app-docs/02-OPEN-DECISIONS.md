@@ -9657,3 +9657,15 @@ Question for the product owner: should the Cost Description line also say which 
 5. Not verified: timing in the real app. The other parts of the Generators → Production wait (the save plus background reload, Production's Fabric reads) are untouched.
 
 Note (8 Dec 2026): CA-51 (`7930a2d`, Production PV panel spacing, Azure bug 15418) was also deployed to DEV on 8 Dec 2026; the DEV pushes of `7930a2d`, `e05f2ca` and `1d89def` are recorded in the statuses above.
+
+## D182 — CAPEX: the Years dropdown lists the same years as the Add/Edit panel (start to COD year + 3) (8 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
+
+**Status:** committed and deployed to DEV (8 Dec 2026, with this entry), NOT product-approved, not run on QA. Bug CA-55 in `01-BUGS-FOUND.md` (canvas formulas and RCA); file 13. Azure PBI 15442.
+**Requested by:** the product owner (8 Dec 2026): the dropdown should follow the panel's year logic.
+
+1. `dropdownYearWindow` (`capex-costs/clusters.ts`) = the panel's list, `panelYears`: the allowed start year to `Year(Coalesce(COD, End Date, 5-Construction, Today())) + 3`, plus any year that already carries a payment.
+2. **DIVERGENCE from the canvas:** the canvas dropdown (`colProjectPeriods`) runs from the earliest of acquisition, cluster starts and allowed start to the latest of COD, End Date, cluster ends and the selected year. Canvas twin: `navigationWindow` (unchanged, tested UT-CLU-013..016, still used for the cluster-band fallback). Switch: `DROPDOWN_YEARS_FOLLOW_PANEL` (true); false restores the canvas dropdown.
+3. Effect for a project with COD 2026 and End Date 2046: dropdown 2019 to 2029 (was 2015 to 2046). A selected year outside the list is clamped into it; a booked payment year is never hidden.
+4. **The PBI text says COD + 5. Neither the canvas nor the code app has that rule** (both use COD + 3). Implemented as COD + 3, i.e. identical to the panel, as the product owner asked. If COD + 5 is really wanted it is one number in `panelYears` (`+ 3`), which then changes the panel and the Add Costs from Table sheet as well. Needs the PBI author's confirmation.
+5. Tests: UT-CLU-031..037 (`clusters.test.ts`); UT-CAPEX-YEARS-001 (`Screen.test.tsx`: dropdown equals the panel's year rows, no End Date year); UT-CAPEX-NOSPIN-010 and the "opens on today's year" test updated.
+6. Not verified live: no project with a long End Date was available to the product owner; the E2E parity suite was not run.

@@ -291,12 +291,24 @@ describe("toolbar dropdowns", () => {
   });
 
   it("opens on today's year, as App.OnStart seeds gblSelectedProjectYear, not the 2015 start", () => {
-    // The project starts in 2015 and the window runs to 2030; the canvas opens on
-    // `Year(Today())` because the start date is in the past, clamped into that window.
-    const expected = Math.min(Math.max(new Date().getFullYear(), 2015), 2030);
+    // The project starts in 2015 and COD is 2020, so the list runs to COD year + 3 = 2023 (D182, as the panel's gallery);
+    // the canvas opens on `Year(Today())` because the start date is in the past, clamped into that window.
+    const expected = Math.min(Math.max(new Date().getFullYear(), 2015), 2023);
     mount();
     expect(screen.getByRole("combobox", { name: "drp_Costs_ProjectCostbtn_ShowSelectedYear" }))
       .toHaveValue(String(expected));
+  });
+
+  it("UT-CAPEX-YEARS-001 the Years dropdown lists the same years as the Add / Edit panel's gallery, not up to the End Date (PBI 15442, D182)", () => {
+    mountAndOpen();
+    fireEvent.click(screen.getByRole("combobox", { name: "drp_Costs_ProjectCostbtn_ShowSelectedYear" }));
+    const dropdown = screen.getAllByRole("option").map((o) => o.textContent).filter((t) => /^\d{4}$/.test(t ?? ""));
+    const panel = screen.getAllByTestId(/^btn_Production_CardHeader_TransparentButton_3-\d{4}$/)
+      .map((b) => (b.getAttribute("data-testid") ?? "").slice(-4));
+    // The fixture: start 2015, COD 2020, End Date 2030. The canvas dropdown ran to 2030; the panel stops at 2023.
+    expect(panel).toEqual(["2015", "2016", "2017", "2018", "2019", "2020", "2021", "2022", "2023"]);
+    expect(dropdown).toEqual(panel);
+    expect(dropdown).not.toContain("2030");
   });
 
   it("disables ◀ at the cost-allowed start year", () => {
@@ -938,6 +950,9 @@ describe("the write guard (D58)", () => {
       .toBeEnabled();
     expect(screen.getByRole("combobox", { name: "drp_Costs_ProjectCostbtn_ShowCostPaidBy" }))
       .toBeEnabled();
+    // Open on the first year, so Next has room whatever today's date is (the list ends at COD year + 3, D182).
+    fireEvent.click(screen.getByRole("combobox", { name: "drp_Costs_ProjectCostbtn_ShowSelectedYear" }));
+    fireEvent.click(screen.getByRole("option", { name: "2015" }));
     expect(screen.getByRole("button", { name: "btn_Costs_ProjectCostbtn_ShowNextYear" }))
       .toBeEnabled();
     expect(screen.getAllByRole("tab")[0]).toBeEnabled();

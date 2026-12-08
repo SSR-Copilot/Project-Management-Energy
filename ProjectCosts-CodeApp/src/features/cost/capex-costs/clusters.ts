@@ -355,6 +355,39 @@ export function panelYears(
   return projectPeriods(min, Math.max(min, max));
 }
 
+/**
+ * D182 (Azure PBI 15442): the Years dropdown beside "Show All Cost" lists the SAME years as the Add / Edit panel's gallery.
+ *
+ * SOURCE DEFECT / DIVERGENCE: the canvas builds the two lists with two different formulas. The panel's is `colNewEditPanelCost`
+ * (`Year(start)` to `Year(Coalesce(COD, End Date, 5-Construction, Today())) + 3`, `panelYears` above). The dropdown's is
+ * `colProjectPeriods` (`OnVisible`, `Capex Costs Screen.pa.yaml`, lines 130-230): `locNavigationMinYear` to `locNavigationMaxYear`, the
+ * widest of acquisition, cluster starts and the allowed start, to the LATEST of COD, End Date, the cluster ends and the selected
+ * year. For a project whose End Date lies decades after the COD the dropdown therefore offered years the panel never lists, and
+ * for an acquired project it reached back before the allowed start (`navigationWindow`, the canvas twin, kept below).
+ *
+ * With `follow` on (the default) the window is the panel's own list, including `panelYears`' one extension: a year that already
+ * carries a payment (`bookedYears`, every payment of the tab's contracts) is never hidden. `follow` off returns the canvas window
+ * (the way back is `DROPDOWN_YEARS_FOLLOW_PANEL = false`).
+ */
+export const DROPDOWN_YEARS_FOLLOW_PANEL = true;
+
+export function dropdownYearWindow(
+  project: Pick<ProjectContext, "acquisitionDate" | "endDate" | "milestones">,
+  clusters: readonly ClusterDuration[],
+  costAllowedStartYear: number,
+  selectedYear: number | null,
+  bookedYears: readonly number[] = [],
+  today: Date = new Date(),
+  follow: boolean = DROPDOWN_YEARS_FOLLOW_PANEL,
+): { min: number; max: number } {
+  const canvas = navigationWindow(project, clusters, costAllowedStartYear, selectedYear, today);
+  if (!follow || !Number.isFinite(costAllowedStartYear)) return canvas;
+  const years = panelYears(project, costAllowedStartYear, bookedYears, today);
+  const first = years[0];
+  const last = years[years.length - 1];
+  return first === undefined || last === undefined ? canvas : { min: first, max: last };
+}
+
 /** Every year in the window, for the stepper's dropdown. */
 export function projectPeriods(min: number, max: number): number[] {
   if (!Number.isFinite(min) || !Number.isFinite(max) || max < min) return [];

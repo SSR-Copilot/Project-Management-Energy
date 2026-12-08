@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import {
   SENTINEL_YEAR, canGoNextYear, canGoPreviousYear, clampSelectedYear, clusterBoundaries,
-  clusterBandDates, clusterDurations, costAllowedStart, navigationWindow, panelYears, projectPeriods, synthesiseClusterDates,
+  clusterBandDates, clusterDurations, costAllowedStart, dropdownYearWindow, navigationWindow, panelYears, projectPeriods, synthesiseClusterDates,
   type MilestoneDurations,
 } from "./clusters";
 import type { ProjectMilestones } from "../contracts/rules";
@@ -399,5 +399,55 @@ describe("clusterBandDates: the timeline header never loses a band (D90, CAPEX-0
     expect(clusterBandDates([], 2024)).toHaveLength(6);
     expect(clusterBandDates(["2021-01-01", "2022-01-01", "2023-01-01", "2024-01-01", "2025-01-01", "2026-01-01", "2027-01-01"], 2000))
       .toEqual(["2021-01-01", "2022-01-01", "2023-01-01", "2024-01-01", "2025-01-01", "2026-01-01"]);
+  });
+});
+
+/* ── D182 (Azure PBI 15442): the Years dropdown lists the same years as the Add / Edit panel ───────────────── */
+describe("dropdownYearWindow", () => {
+  const today = d("2026-06-15");
+  // COD 2026-08, End Date 2046-08: the canvas dropdown reached 2046, the panel stops at COD year + 3 = 2029.
+  const project = { acquisitionDate: d("2019-07-04"), endDate: d("2046-08-01"), milestones: fullChain };
+  const clusters = clusterDurations(fullChain);
+  const list = (w: { min: number; max: number }) => projectPeriods(w.min, w.max);
+
+  it("UT-CLU-031 the dropdown years equal the panel's gallery years (start to COD year + 3), not the End Date", () => {
+    const w = dropdownYearWindow(project, clusters, 2019, 2026, [], today);
+    expect(list(w)).toEqual(panelYears(project, 2019, [], today));
+    expect(w).toEqual({ min: 2019, max: 2029 });
+  });
+
+  it("UT-CLU-032 the canvas twin is unchanged: it still reaches the End Date, and the flag switches back to it", () => {
+    const canvas = navigationWindow(project, clusters, 2019, 2026, today);
+    expect(canvas.max).toBe(2046);
+    expect(dropdownYearWindow(project, clusters, 2019, 2026, [], today, false)).toEqual(canvas);
+  });
+
+  it("UT-CLU-033 an acquired project does not reach back before the allowed start (acquisition and cluster starts are not used)", () => {
+    const canvas = navigationWindow(project, clusters, 2019, 2026, today);
+    expect(canvas.min).toBe(2015); // the earliest cluster start
+    expect(dropdownYearWindow(project, clusters, 2019, 2026, [], today).min).toBe(2019);
+  });
+
+  it("UT-CLU-034 a year that already carries a payment stays listed, as in the panel", () => {
+    const w = dropdownYearWindow(project, clusters, 2019, 2026, [2040, 2018], today);
+    expect(w).toEqual({ min: 2018, max: 2040 });
+    expect(list(w)).toEqual(panelYears(project, 2019, [2040, 2018], today));
+  });
+
+  it("UT-CLU-035 a selected year beyond the list no longer widens it (the screen clamps it into the list)", () => {
+    expect(dropdownYearWindow(project, clusters, 2019, 2050, [], today).max).toBe(2029);
+  });
+
+  it("UT-CLU-036 with no COD the panel's own fallback applies (End Date, then construction, then today)", () => {
+    const noCod = { acquisitionDate: undefined, endDate: d("2046-08-01"), milestones: { ...fullChain, operationsStartCod: undefined } };
+    expect(dropdownYearWindow(noCod, [], 2020, null, [], today).max).toBe(2049);
+    const nothing = { milestones: undefined } as never;
+    expect(dropdownYearWindow(nothing, [], 2020, null, [], today)).toEqual({ min: 2020, max: 2029 });
+  });
+
+  it("UT-CLU-037 unusable data falls back to the canvas window and never returns an inverted one", () => {
+    expect(dropdownYearWindow({}, [], Number.NaN, null, [], today)).toEqual({ min: 2026, max: 2026 });
+    const w = dropdownYearWindow({ acquisitionDate: d("2040-01-01") }, [], 2040, 2010, [], today);
+    expect(w.max).toBeGreaterThanOrEqual(w.min);
   });
 });
