@@ -605,6 +605,23 @@ export const UNAVAILABLE_SUBACCOUNT_OWN_MESSAGE = true;
 const SUBACCOUNT_NUMBER = /^\d+_\d+$/;
 
 /**
+ * DIVERGENCE (Azure PBI 15445, 8 Dec 2026, product owner / QA): `true` gives a row the sheet cannot tie to a sub-account (a cost typed
+ * under an ACCOUNT row, or under a sub-account the sheet does not hold) ONLY its own line, "Cost entered below Account instead of
+ * Sub-Account." (`validateCostOnAccount`). The other row checks (missing Depreciation / Apply VAT, Cost Paid By, "Standard", no
+ * cost, duplicate contract, Cost Description) are left out for such a row: it is refused and never saved, so asking the user to
+ * fill in its details does not make sense. They run again as soon as the row sits under a sub-account. `false` is the canvas,
+ * which unions all seven lists and so shows every line for such a row (`colValidationErrors`, `Add Costs from Table.pa.yaml`
+ * line 30). Save is blocked either way; only the number of lines changes. The way back, like `DEPRECIATION_VAT_OWN_MESSAGES`.
+ */
+export const ACCOUNT_ROW_ERROR_ONLY = true;
+
+/** "*Account*" is the PCF's literal marker for a pure ACCOUNT row (Description column). */
+export const ACCOUNT_MARKER = "*Account*";
+
+/** The key `validateCostDescription` uses to ask whether a label row is a sub-account the sheet holds (`resolveRow` matches name AND number). */
+export const subAccountKey = (number: string, name: string): string => `${number}\u0000${name}`;
+
+/**
  * Validation 2 — a row the sheet cannot tie to a sub-account (canvas `colNonExistingSubaccountsPCF`: `IsBlank(SubAccountID)`).
  *
  * The canvas words every such row "Cost entered below Account instead of Sub-Account.". That is right for a cost typed under an
@@ -782,21 +799,29 @@ export function validateContractHasCost(rows: readonly SheetRow[]): ValidationEr
  */
 export function validateCostDescription(
   grid: readonly (readonly { value: string }[] | undefined)[],
+  /**
+   * PBI 15445 (`ACCOUNT_ROW_ERROR_ONLY`): the sub-accounts the sheet holds, as `subAccountKey(number, name)`. A contract row under an
+   * ACCOUNT row (marker in Cost Description), or under a label this set does not hold, is "below Account" already and gets no line
+   * here. Without the set only the Account marker is used.
+   */
+  tiedSubAccounts?: ReadonlySet<string>,
 ): ValidationError[] {
   const text = (cell: { value: string } | undefined): string => (cell?.value ?? "").trim();
   const out: ValidationError[] = [];
   const seen = new Set<string>();
-  let label: { number: string; name: string } | null = null;
+  let label: { number: string; name: string; isAccount: boolean } | null = null;
   for (let i = 1; i < grid.length; i++) {
     const row = grid[i];
     if (!row) continue;
     const number = text(row[0]);
     const name = text(row[1]);
     if (number !== "" || name !== "") {
-      if (number !== "" && name !== "") label = { number, name };
+      if (number !== "" && name !== "") label = { number, name, isAccount: text(row[2]) === ACCOUNT_MARKER };
       continue;
     }
     if (text(row[2]) !== "") continue;
+    if (ACCOUNT_ROW_ERROR_ONLY && label !== null
+      && (label.isAccount || (tiedSubAccounts !== undefined && !tiedSubAccounts.has(subAccountKey(label.number, label.name))))) continue;
     let hasContent = false;
     for (let j = 3; j < row.length && !hasContent; j++) hasContent = text(row[j]) !== "";
     if (!hasContent) continue;
@@ -809,16 +834,18 @@ export function validateCostDescription(
   return out;
 }
 
-/** The six passes, unioned and de-duplicated by message. Nothing is ever partially applied. */
+/** The passes, unioned and de-duplicated by message. Nothing is ever partially applied. A row with no sub-account only gets its own line (`ACCOUNT_ROW_ERROR_ONLY`). */
 export function validateSheet(rows: readonly SheetRow[]): ValidationError[] {
+  // ACCOUNT_ROW_ERROR_ONLY (PBI 15445): a row with no sub-account has its "below Account" line and nothing else.
+  const tied = ACCOUNT_ROW_ERROR_ONLY ? rows.filter((r) => r.subAccountId !== null) : rows;
   const all = [
     ...validateDuplicateSubaccounts(rows),
     ...validateCostOnAccount(rows),
-    ...validateDuplicateContracts(rows),
-    ...validateMissingMetadata(rows),
-    ...validateCostPaidBy(rows),
-    ...validateStandardWord(rows),
-    ...validateContractHasCost(rows),
+    ...validateDuplicateContracts(tied),
+    ...validateMissingMetadata(tied),
+    ...validateCostPaidBy(tied),
+    ...validateStandardWord(tied),
+    ...validateContractHasCost(tied),
   ];
   const seen = new Set<string>();
   return all.filter((e) => {

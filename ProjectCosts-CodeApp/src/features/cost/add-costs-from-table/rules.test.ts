@@ -4,7 +4,7 @@ import {
   sheetYearRange, referenceYears, uniqueId, costUniqueId, devCoSpvDefault, resolveRow,
   sheetTitle, buildInitialSheet, costPaidByText,
   validateDuplicateSubaccounts, validateCostOnAccount, validateDuplicateContracts,
-  validateMissingMetadata, validateCostPaidBy, validateCostDescription, warnCostPaidByDiffers, COST_PAID_BY_NOTICE_ONLY_FOR_CHANGES, DEPRECIATION_VAT_OWN_MESSAGES, validateStandardWord, validateContractHasCost, validateSheet,
+  validateMissingMetadata, validateCostPaidBy, validateCostDescription, warnCostPaidByDiffers, COST_PAID_BY_NOTICE_ONLY_FOR_CHANGES, DEPRECIATION_VAT_OWN_MESSAGES, ACCOUNT_ROW_ERROR_ONLY, ACCOUNT_MARKER, subAccountKey, validateStandardWord, validateContractHasCost, validateSheet,
   sheetIsWritable, rowSignature, rowChanged, diffRows, costTypeFromText, isEditedFromPcf,
   initialContractSource, contractUpserts, costWrites, recomputeContractTotal,
   planContractDeletions, planContractDeletionsCanvasParity, canOpenBulkEdit, canSaveBulkEdit,
@@ -281,6 +281,93 @@ describe("validateCostOnAccount", () => {
     expect(validateSheet(rows.map((r) => ({ ...r, months: [5, ...emptyMonths().slice(1)] }))).map((e) => e.message)
       .filter((m) => m.includes("Sub-account not found"))).toHaveLength(1);
     expect(validateCostOnAccount([rows[2] as SheetRow])).toEqual([]);
+  });
+});
+
+describe("a cost under an Account has only its own error line (PBI 15445, CA-53, D180)", () => {
+  // The screenshot of the PBI: row 14 "Test" typed under the ACCOUNT row 81002, Depreciation / Apply VAT "Yes", no Cost Paid By, no amounts.
+  const underAccount = (over: Partial<SheetRow> = {}): SheetRow => row({
+    rowId: "Row_14", accountNumber: "81002", accountName: "Studies and Reports", description: "Test",
+    costPaidBy: null, subAccountId: null, ...over,
+  });
+  const messages = (rows: SheetRow[]) => validateSheet(rows).map((e) => e.message);
+  const ONLY_BELOW_ACCOUNT = ["81002 - Studies and Reports: Cost entered below Account instead of Sub-Account."];
+
+  it("UT-ADDCOST-ACCTONLY-001 the PBI's row gives the 'below Account' line and nothing else", () => {
+    expect(ACCOUNT_ROW_ERROR_ONLY).toBe(true);
+    expect(messages([underAccount()])).toEqual(ONLY_BELOW_ACCOUNT);
+  });
+
+  it("UT-ADDCOST-ACCTONLY-002 a blank description, a blank Depreciation or Apply VAT and the word Standard add no line either", () => {
+    expect(messages([underAccount({ description: "" })])).toEqual(ONLY_BELOW_ACCOUNT);
+    expect(messages([underAccount({ depreciation: null, applyVat: null })])).toEqual(ONLY_BELOW_ACCOUNT);
+    expect(messages([underAccount({ description: "Standard X" })])).toEqual(ONLY_BELOW_ACCOUNT);
+  });
+
+  it("UT-ADDCOST-ACCTONLY-003 two same-named rows under the Account add no 'duplicate contract' line", () => {
+    expect(messages([underAccount({ rowId: "Row_14" }), underAccount({ rowId: "Row_14" })])).toEqual(ONLY_BELOW_ACCOUNT);
+  });
+
+  it("UT-ADDCOST-ACCTONLY-004 a row under a sub-account the sheet does not hold also gets only its own line (CA-40)", () => {
+    expect(messages([row({ accountNumber: "80000_0", accountName: "Turbine", costPaidBy: null, subAccountId: null })]))
+      .toEqual(["80000_0 - Turbine : Sub-account not found in this category or inactive. Please remove its rows."]);
+  });
+
+  it("UT-ADDCOST-ACCTONLY-005 a row under a real sub-account keeps every line it had", () => {
+    const tied = row({ costPaidBy: null, depreciation: null }); // sub-account found, nothing entered
+    expect(messages([tied])).toEqual([
+      "80000_0 - Turbine - My Cost : Depreciation is missing. Please select Yes or No.",
+      "80000_0 - Turbine - My Cost : Cost Paid By is missing or is not DevCo or SPV. Please select DevCo or SPV.",
+      "My Cost : Each cost item must be assigned a cost.",
+    ]);
+  });
+
+  it("UT-ADDCOST-ACCTONLY-006 a sheet with both: the Account row has one line, the tied row keeps its own", () => {
+    const tied = row({ rowId: "Row_20", description: "Real", costPaidBy: null, months: [5, ...emptyMonths().slice(1)] });
+    expect(messages([underAccount(), tied])).toEqual([
+      ...ONLY_BELOW_ACCOUNT,
+      "80000_0 - Turbine - Real : Cost Paid By is missing or is not DevCo or SPV. Please select DevCo or SPV.",
+    ]);
+  });
+
+  it("UT-ADDCOST-ACCTONLY-007 an Account that appears twice is still reported as duplicated", () => {
+    const rows = [underAccount({ rowId: "Row_14" }), underAccount({ rowId: "Row_30" })];
+    expect(messages(rows)).toContain("81002 - Studies and Reports is duplicated. Please ensure it is unique.");
+  });
+
+  it("UT-ADDCOST-ACCTONLY-008 the way back: every pass on its own still gives the canvas's three lines for the PBI's row", () => {
+    // `ACCOUNT_ROW_ERROR_ONLY = false` unions exactly these (the canvas, `colValidationErrors`).
+    const canvas = [
+      ...validateCostOnAccount([underAccount()]), ...validateMissingMetadata([underAccount()]),
+      ...validateCostPaidBy([underAccount()]), ...validateContractHasCost([underAccount()]),
+    ].map((e) => e.message);
+    expect(canvas).toEqual([
+      "81002 - Studies and Reports: Cost entered below Account instead of Sub-Account.",
+      "81002 - Studies and Reports - Test : Cost Paid By is missing or is not DevCo or SPV. Please select DevCo or SPV.",
+      "Test : Each cost item must be assigned a cost.",
+    ]);
+  });
+
+  describe("the Cost Description check (read from the grid)", () => {
+    const cell = (value: string) => ({ value });
+    const header = ["Account Number", "Account Name", "Cost Description", "Cost Paid By", "Depreciation", "Apply VAT"].map(cell);
+    const label = (n: string, name: string, marker = "") => [n, name, marker, "", "", ""].map(cell);
+    const blankRow = ["", "", "", "", "Yes", "Yes"].map(cell);
+    const held = new Set([subAccountKey("81002_0", "Wind Studies")]);
+
+    it("UT-ADDCOST-ACCTONLY-009 a blank description under an ACCOUNT row gives no line", () => {
+      expect(validateCostDescription([header, label("81002", "Studies and Reports", ACCOUNT_MARKER), blankRow], held)).toEqual([]);
+      expect(validateCostDescription([header, label("81002", "Studies and Reports", ACCOUNT_MARKER), blankRow])).toEqual([]);
+    });
+
+    it("UT-ADDCOST-ACCTONLY-010 under a sub-account the sheet holds the line stays; under one it does not hold there is none", () => {
+      expect(validateCostDescription([header, label("81002_0", "Wind Studies"), blankRow], held).map((e) => e.message))
+        .toEqual(["81002_0 - Wind Studies : Cost Description is missing. Please enter a description."]);
+      expect(validateCostDescription([header, label("80000_0", "Gone"), blankRow], held)).toEqual([]);
+      // without the set (a caller that does not know the sub-accounts) only the Account marker is used, as before for a sub-account
+      expect(validateCostDescription([header, label("80000_0", "Gone"), blankRow]).map((e) => e.message))
+        .toEqual(["80000_0 - Gone : Cost Description is missing. Please enter a description."]);
+    });
   });
 });
 
@@ -1296,9 +1383,11 @@ describe("the indexed rules match the scanning ones they replaced", () => {
       expect(validateDuplicateSubaccounts(rows), `seed ${seed}`).toEqual(oracleDuplicateSubaccounts(rows));
       expect(validateDuplicateContracts(rows), `seed ${seed}`).toEqual(oracleDuplicateContracts(rows));
       expect(validateContractHasCost(rows), `seed ${seed}`).toEqual(oracleContractHasCost(rows));
+      // PBI 15445: a row with no sub-account has only its "below Account" line; every other pass reads the tied rows.
+      const tied = rows.filter((r) => r.subAccountId !== null);
       const all = [
-        ...oracleDuplicateSubaccounts(rows), ...validateCostOnAccount(rows), ...oracleDuplicateContracts(rows),
-        ...validateMissingMetadata(rows), ...validateCostPaidBy(rows), ...validateStandardWord(rows), ...oracleContractHasCost(rows),
+        ...oracleDuplicateSubaccounts(rows), ...validateCostOnAccount(rows), ...oracleDuplicateContracts(tied),
+        ...validateMissingMetadata(tied), ...validateCostPaidBy(tied), ...validateStandardWord(tied), ...oracleContractHasCost(tied),
       ];
       const seen = new Set<string>();
       const expected = all.filter((e) => (seen.has(e.message) ? false : (seen.add(e.message), true)));

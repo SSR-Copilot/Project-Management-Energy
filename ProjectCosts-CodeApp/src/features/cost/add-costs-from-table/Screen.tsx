@@ -34,7 +34,7 @@ import { rootCauseDetail } from "@/platform/errors";
 import { probeRender } from "@/platform/renderProbe";
 import {
   ADDCOST_MSG, ADDCOST_SPINNER, buildInitialSheet, canOpenBulkEdit, canSaveBulkEdit, payerDefaultsByNumber,
-  saveFailureText, sheetTitle, sheetYearRange, showsCheckingPhase, validateCostDescription, validateSheet,
+  saveFailureText, sheetTitle, sheetYearRange, showsCheckingPhase, subAccountKey, validateCostDescription, validateSheet,
   warnCostPaidByDiffers, type SheetRow, type ValidationError,
 } from "./rules";
 
@@ -316,7 +316,7 @@ export default function AddCostsFromTableScreen() {
     const rows = readBackGrid(grid, start, subs, contracts);
     readBackMs.current = performance.now() - t0;
     setCurrentRows(rows);
-    setDescriptionErrors(validateCostDescription(grid));
+    setDescriptionErrors(validateCostDescription(grid, new Set(subs.map((x) => subAccountKey(x.number, x.name)))));
     return rows;
   }, []);
 

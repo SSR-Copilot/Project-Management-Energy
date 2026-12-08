@@ -24,7 +24,7 @@ import DropdownEditor from "./CostPaidBy";
 import YesNoEditor from "./YesNoDropDown";
 import type { SheetCell, SheetGrid, SpreadsheetOutputRow } from "./SpreadSheet";
 import {
-  IdentityIndex, diffRows, planContractDeletions, planContractDeletionsCanvasParity, resolveRow,
+  ACCOUNT_MARKER, IdentityIndex, diffRows, planContractDeletions, planContractDeletionsCanvasParity, resolveRow,
   type ContractDeletePlan, type ExistingContract, type ExistingCost, type SheetRow,
 } from "../rules";
 
@@ -35,8 +35,8 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 
 const cell = (value: string, extra: Partial<SheetCell> = {}): SheetCell => ({ value, ...extra });
 
-/** "*Account*" is the PCF's literal marker for a pure ACCOUNT row (Description column). */
-export const ACCOUNT_MARKER = "*Account*";
+// `ACCOUNT_MARKER` ("*Account*", the PCF's literal marker for a pure ACCOUNT row) is defined once, in `../rules` (the validation reads it too).
+export { ACCOUNT_MARKER };
 
 export interface SheetSourceAccountLike { id: string; number: string; name: string }
 
