@@ -1155,91 +1155,70 @@ describe("the busy indicators (D60)", () => {
 
 describe("the panel footer", () => {
   /**
-   * `con_GeneratorData_RightPanel_Form_PvModuleType_Buttons_2` lists Save (`:17345`),
-   * Recalculate Allocated Cost (`:17537`) and Cancel (`:17994`) left to right.
+   * D177: the canvas third button, "Recalculate Allocated Cost" (`:17537`, between Save and Cancel), is removed on the
+   * product owner's decision. The footer is Save and Cancel for every distribution; the rounding it did is Save's own.
    */
-  it("carries Save, Recalculate Allocated Cost and Cancel for an individual distribution", () => {
+  it("UT-CAPEXRECALC-001 carries only Save and Cancel for an individual distribution; there is no Recalculate Allocated Cost", () => {
     lines = [individualContract()];
     mountAndOpenEdit("l1");
     const footer = document.querySelector(".canvas-panel-footer") as HTMLElement;
-    expect([...footer.querySelectorAll("button")].map((b) => b.textContent))
-      .toEqual(["Save", "Recalculate Allocated Cost", "Cancel"]);
+    expect([...footer.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Save", "Cancel"]);
+    expect(screen.queryByRole("button", { name: "Recalculate Allocated Cost" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("btn_Right_Panel_Add_Contract_Calculate_Allocated_Cost")).not.toBeInTheDocument();
   });
 
-  /** `Visible: =DistributionType = 'Individual Distribution'` (`:17992`). */
-  it("hides Recalculate Allocated Cost for an equal distribution", () => {
+  it("UT-CAPEXRECALC-002 carries only Save and Cancel for an equal distribution too", () => {
     mountAndOpen();
-    expect(screen.queryByRole("button", { name: "Recalculate Allocated Cost" }))
-      .not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Recalculate Allocated Cost" })).not.toBeInTheDocument();
     const footer = document.querySelector(".canvas-panel-footer") as HTMLElement;
-    expect([...footer.querySelectorAll("button")].map((b) => b.textContent))
-      .toEqual(["Save", "Cancel"]);
+    expect([...footer.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Save", "Cancel"]);
   });
 
   /**
-   * `colNewEditPanelCostProcessed` (`:17558-17990`) rounds an absolute month's Save value with
-   * `Round(JanUIv, 0)` and drops any box that is not a number — it does not move money between
-   * months. The year gallery's `Allocated Cost:` reads the rebuilt collection.
+   * The canvas Save runs the button's pass itself: `JanSv: Round(JanUIv, 0)` and it writes the `*Save` values (`:17574`).
+   * The box keeps what was typed and the year label already rounds for display; the ROW and the contract total are whole numbers.
    */
-  it("rounds the typed months and refreshes the Allocated Cost figures", () => {
+  it("UT-CAPEXRECALC-003 Save rounds a typed absolute month to a whole number and stores a whole-number total, with no button pressed", async () => {
     lines = [individualContract({
-      payments: [{ year: 2016, month: 6, amount: 500, paid: false }],
+      payments: [{ id: "c6", year: 2016, month: 6, amount: 500, paid: false }],
     })];
     mountAndOpenEdit("l1");
     fireEvent.click(screen.getByRole("button", { name: /^2016 Allocated Cost/ }));
     fireEvent.change(screen.getByLabelText("June 2016"), { target: { value: "1250.6" } });
-    // The box keeps what was typed; the gallery's own label already rounds for display.
     expect(screen.getByLabelText("June 2016")).toHaveValue("1250.6");
-
-    fireEvent.click(screen.getByRole("button", { name: "Recalculate Allocated Cost" }));
-    expect(screen.getByLabelText("June 2016")).toHaveValue("1251");
-    expect(screen.getByRole("button", { name: "2016 Allocated Cost: 1251 EUR" }))
-      .toBeInTheDocument();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save" })); });
+    expect(saveLine.mutateAsync).toHaveBeenCalledTimes(1);
+    const written = saveLine.mutateAsync.mock.calls[0]?.[0]?.payments as { month: number; amount: number | null }[];
+    expect(written.map((p) => [p.month, p.amount])).toEqual([[6, 1251]]);
+    expect(savedLine()?.totalCost).toBe(1251);
   });
 
-  it("UT-CAPEXMONTH-001 a letter typed in a month box stays visible and shows the canvas message (D93)", () => {
-    lines = [individualContract({
-      payments: [{ year: 2016, month: 6, amount: 500, paid: false }],
-    })];
-    mountAndOpenEdit("l1");
-    fireEvent.click(screen.getByRole("button", { name: /^2016 Allocated Cost/ }));
-    const june = screen.getByLabelText("June 2016") as HTMLInputElement;
-    expect(june.type).toBe("text");
-    fireEvent.change(june, { target: { value: "abc" } });
-    expect(june.value).toBe("abc");
-    expect(screen.getByText("Value must be a numeric")).toBeInTheDocument();
-    // Same for the other characters a number field hides.
-    fireEvent.change(june, { target: { value: "1e5" } });
-    expect(june.value).toBe("1e5");
-    expect(screen.getByText("Value must be a numeric")).toBeInTheDocument();
-    fireEvent.change(june, { target: { value: "700" } });
-    expect(screen.queryByText("Value must be a numeric")).not.toBeInTheDocument();
-  });
-
-  it("UT-CAPEXMONTH-002 Recalculate leaves a box blank when its text was unreadable, and rounds a readable one (D91, CAPEX-085)", () => {
+  it("UT-CAPEXRECALC-004 Save drops a month box whose text is not a number (its stored row is deleted) and keeps the rounded rest", async () => {
     lines = [individualContract({
       payments: [
-        { year: 2016, month: 6, amount: 500, paid: false }, { year: 2016, month: 7, amount: 500, paid: false },
+        { id: "c6", year: 2016, month: 6, amount: 500, paid: false },
+        { id: "c7", year: 2016, month: 7, amount: 700, paid: false },
       ],
     })];
     mountAndOpenEdit("l1");
     fireEvent.click(screen.getByRole("button", { name: /^2016 Allocated Cost/ }));
     fireEvent.change(screen.getByLabelText("June 2016"), { target: { value: "abc" } });
     fireEvent.change(screen.getByLabelText("July 2016"), { target: { value: "1250.6" } });
-    fireEvent.click(screen.getByRole("button", { name: "Recalculate Allocated Cost" }));
-    expect(screen.getByLabelText("June 2016")).toHaveValue("");
-    expect(screen.getByLabelText("July 2016")).toHaveValue("1251");
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save" })); });
+    const written = saveLine.mutateAsync.mock.calls[0]?.[0]?.payments as { month: number; amount: number | null }[];
+    expect(written.map((p) => [p.month, p.amount])).toEqual([[7, 1251], [6, null]]);
   });
 
-  /** `DisplayMode` (`:17541-17555`) — the save gate is its last clause. */
-  it("enables Recalculate Allocated Cost on the first edit, even while Save is disabled (canvas dirty flag)", () => {
-    // `locEditSaveButtonEnabled` is set `true` by every field's OnChange; it is not the Save gate.
-    lines = [individualContract()];
+  it("UT-CAPEXRECALC-005 a single month of 0.4 rounds to nothing, so Save is refused with \"No cost is allocated.\" as the canvas does", async () => {
+    lines = [individualContract({
+      payments: [{ id: "c6", year: 2016, month: 6, amount: 500, paid: false }],
+    })];
     mountAndOpenEdit("l1");
-    expect(screen.getByRole("button", { name: "Recalculate Allocated Cost" })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText(/Description/), { target: { value: "" } });
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Recalculate Allocated Cost" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: /^2016 Allocated Cost/ }));
+    fireEvent.change(screen.getByLabelText("June 2016"), { target: { value: "0.4" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save" })); });
+    expect(saveLine.mutateAsync).not.toHaveBeenCalled();
+    expect(screen.getByText("No cost is allocated.")).toBeInTheDocument();
   });
 });
 

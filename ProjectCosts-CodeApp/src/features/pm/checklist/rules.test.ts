@@ -14,7 +14,7 @@ import {
   COMMENT_REQUIRED_MESSAGE, PAGE_LOCK_TITLE,
   clusterNo, startClusterNo, hasRealGateProgress, expectedApprovalState,
   expectedApprovalComment, shouldBackfillSkippedClusters, planSkippedClusterBackfill, backfillUpdateIds,
-  buildOperationalSequence, buildDisplaySequence, previousState, nextState,
+  buildOperationalSequence, buildDisplaySequence, previousState, nextState, skippedStepIsMuted,
   defaultSelectedCluster, planEnsureTracking, shouldMaterialiseChecklist,
   planChecklistMaterialisation, rowApprovalIcon, rowActionLabel, rowActionEnabled,
   showCancelApprovalIcon, canToggleInProgress, completionDateBlocksComplete,
@@ -385,6 +385,34 @@ describe("UT-CHKLST the two sequences", () => {
       .toEqual(["Cluster 1", "Cluster 2"]);
     expect(seq[0]!.isSkippedDisplayOnly).toBe(false);   // Draft is never skipped
     expect(seq[3]!.isSkippedDisplayOnly).toBe(false);   // the start cluster itself
+  });
+
+  it("UT-CHKLST-012b skipped clusters are muted only while Draft is not Completed (D178, CA-50)", () => {
+    const draft = (approvalClusterState: number | null): TrackingRow => ({
+      id: "t0", clusterStateId: STATE_IDS.draft, approvalClusterState,
+    } as TrackingRow);
+    expect(skippedStepIsMuted(true, draft(ACS.inProgress))).toBe(true);
+    expect(skippedStepIsMuted(true, null)).toBe(true);
+    expect(skippedStepIsMuted(true, draft(ACS.completed))).toBe(false);
+    expect(skippedStepIsMuted(false, draft(ACS.inProgress))).toBe(false);
+    expect(skippedStepIsMuted(undefined, null)).toBe(false);
+  });
+
+  it("UT-CHKLST-012c a project that starts at Greenfield or Cluster 1 (an Owned project) never has a muted step (D178, CA-50)", () => {
+    const draft = (approvalClusterState: number | null): TrackingRow => ({
+      id: "t0", clusterStateId: STATE_IDS.draft, approvalClusterState,
+    } as TrackingRow);
+    for (const start of [0, 1]) {
+      const seq = buildDisplaySequence(ALL_STATES, start);
+      for (const state of [null, ACS.inProgress, ACS.completed]) {
+        for (const step of seq) {
+          expect(skippedStepIsMuted(step.isSkippedDisplayOnly, draft(state))).toBe(false);
+        }
+      }
+    }
+    // Only the clusters BELOW a later start cluster are ever candidates: with start 3 that is 1 and 2, never Draft, 3 or 4+.
+    const later = buildDisplaySequence(ALL_STATES, 3);
+    expect(later.filter((s) => s.isSkippedDisplayOnly).map((s) => s.name)).toEqual(["Cluster 1", "Cluster 2"]);
   });
 
   it("UT-CHKLST-013 previous and next resolve by index on the operational sequence", () => {

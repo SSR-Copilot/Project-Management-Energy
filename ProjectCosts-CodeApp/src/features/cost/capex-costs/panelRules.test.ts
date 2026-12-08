@@ -1,28 +1,18 @@
 import { describe, expect, it } from "vitest";
-import type { CostLine } from "../costing/model";
 import {
   PAID_CONFIRM_BOX_HEIGHT, PAID_CONFIRM_DESCRIPTION, PAID_CONFIRM_TEXT_HEIGHT,
   PAID_CONFIRM_TITLE,
-  RECALCULATE_ALLOCATED_COST, SAVING_COST, SAVING_COSTS,
+  SAVING_COST, SAVING_COSTS,
   allocatedCostLabel, capexWriteStatusLabel, PAID_SAVING, PAID_CONFIRMED_SAVING, clusterCheckboxState, confirmButtonWidth,
   defaultSelectedYear,
   distributionLocked, enabledClusters, gridActionAllowed, isoToMonthYear, monthYearLabel,
   monthYearToIso,
-  onStartSelectedYear, previousYearFloor, recalculateEnabled, recalculateVisible, recalculatedPayments,
+  onStartSelectedYear, previousYearFloor,
   savingCostLabel, standardContractLoadingLabel,
 } from "./panelRules";
 import { COMMENTS_SAVING } from "./comments";
 // The shared D58 guard (rule 17); its own cases are in `src/domain/writeGuard.test.ts`.
 import { writeCommandsDisabled } from "@/domain/writeGuard";
-
-/** A minimal individual/absolute contract; each test overrides only what it is about. */
-const line = (patch: Partial<CostLine> = {}): CostLine => ({
-  id: "l1", accountId: "sub-1", description: "New Contract", payer: "SPV",
-  depreciation: false, vat: false, standard: false,
-  distribution: "individual", equalMode: "cluster", distributionScheme: "absolute",
-  startDate: "", endDate: "", frequency: 1, clusters: [], payments: [], comments: [],
-  ...patch,
-});
 
 describe("clusterCheckboxState", () => {
   it("enables every cluster for a greenfield project", () => {
@@ -357,81 +347,6 @@ describe("distributionLocked", () => {
   it("locks the two radio groups once the panel is on an existing contract", () => {
     expect(distributionLocked(true)).toBe(true);
     expect(distributionLocked(false)).toBe(false);
-  });
-});
-
-describe("Recalculate Allocated Cost", () => {
-  it("carries the canvas label", () => {
-    expect(RECALCULATE_ALLOCATED_COST).toBe("Recalculate Allocated Cost");
-  });
-
-  /** `Visible: =DistributionType = 'Individual Distribution'` (`:17992`). */
-  it("is present only for an individual distribution", () => {
-    expect(recalculateVisible(line({ distribution: "individual" }))).toBe(true);
-    expect(recalculateVisible(line({ distribution: "equal" }))).toBe(false);
-    expect(recalculateVisible(null)).toBe(false);
-  });
-
-  /** `DisplayMode` (`:17541-17555`) — `Or(total entered, individual && absolute)` && save gate. */
-  describe("recalculateEnabled", () => {
-    it("needs no total at all for an absolute individual distribution", () => {
-      expect(recalculateEnabled({
-        line: line({ distributionScheme: "absolute" }), costValue: "", saveEnabled: true,
-      })).toBe(true);
-    });
-
-    it("needs a total for a percent individual distribution", () => {
-      const pct = line({ distributionScheme: "percent" });
-      expect(recalculateEnabled({ line: pct, costValue: "", saveEnabled: true })).toBe(false);
-      expect(recalculateEnabled({ line: pct, costValue: "1000", saveEnabled: true })).toBe(true);
-    });
-
-    it("stays disabled while the save gate is closed", () => {
-      expect(recalculateEnabled({
-        line: line(), costValue: "1000", saveEnabled: false,
-      })).toBe(false);
-    });
-
-    it("is closed with no line open", () => {
-      expect(recalculateEnabled({ line: null, costValue: "1000", saveEnabled: true })).toBe(false);
-    });
-  });
-
-  /** `colNewEditPanelCostProcessed` (`:17558-17990`) — sanitise, and round the Save values. */
-  describe("recalculatedPayments", () => {
-    it("drops a month whose box is not a number", () => {
-      const result = recalculatedPayments([
-        { year: 2020, month: 1, amount: 100, paid: false },
-        { year: 2020, month: 2, amount: Number.NaN, paid: false },
-      ], "absolute");
-      expect(result).toEqual([{ year: 2020, month: 1, amount: 100, paid: false }]);
-    });
-
-    it("rounds an absolute month to whole currency units", () => {
-      expect(recalculatedPayments(
-        [{ year: 2020, month: 1, amount: 1250.6, paid: false }], "absolute",
-      )).toEqual([{ year: 2020, month: 1, amount: 1251, paid: false }]);
-    });
-
-    it("leaves a percent month exactly as typed", () => {
-      // The canvas stores `JanUI: JanUIv` raw and rounds only the `JanSv` mirror, which
-      // `resolvedPayments` recomputes on every render.
-      expect(recalculatedPayments(
-        [{ year: 2020, month: 1, amount: 33.33, paid: false }], "percent",
-      )).toEqual([{ year: 2020, month: 1, amount: 33.33, paid: false }]);
-    });
-
-    it("keeps the row ids, so the save still updates rather than re-creates", () => {
-      expect(recalculatedPayments(
-        [{ id: "cost-1", year: 2020, month: 1, amount: 5, paid: true }], "absolute",
-      )).toEqual([{ id: "cost-1", year: 2020, month: 1, amount: 5, paid: true }]);
-    });
-
-    it("does not mutate what it was given", () => {
-      const payments = [{ year: 2020, month: 1, amount: 1.4, paid: false }];
-      recalculatedPayments(payments, "absolute");
-      expect(payments).toEqual([{ year: 2020, month: 1, amount: 1.4, paid: false }]);
-    });
   });
 });
 

@@ -134,17 +134,6 @@ const useStyles = makeStyles({
     },
   },
   /**
-   * `btn_Right_Panel_Add_Contract_Calculate_Allocated_Cost` — `Width: =220`,
-   * `BorderRadius: =5`, no icon (`CapexScreenCode.txt:17537-17993`).
-   */
-  extra: {
-    height: "32px", width: "220px", minWidth: "220px",
-    borderBottomRightRadius: "5px", borderBottomLeftRadius: "5px",
-    borderTopRightRadius: "5px", borderTopLeftRadius: "5px",
-    fontSize: "15px", fontWeight: tokens.fontWeightSemibold,
-  },
-
-  /**
    * A radio group on `DisplayMode.View` — `Distribution` and `Distribution Scheme` once the
    * panel is opened on an existing contract. `<fieldset disabled>` alone only greys the
    * controls; the canvas greys the text with them. Sampled off the Edit-panel screenshot at
@@ -300,14 +289,8 @@ export function Choices({ label, name, value, options, onChange, required, disab
 }
 
 /**
- * The panel footer.
- *
- * `extra` is the slot the DEVEX/CAPEX cost panel puts `Recalculate Allocated Cost` in. The
- * canvas container lists its children Save → (Reset, hidden) → (Save Execute, hidden) →
- * Recalculate Allocated Cost → Cancel (`CapexScreenCode.txt:17345`, `:17415`, `:17444`,
- * `:17537`, `:17994`) and lays them out left-to-right in that order, so the extra action sits
- * BETWEEN Save and Cancel — which is also what the client's screenshot shows. Every other
- * panel passes nothing and keeps the two-button footer it had.
+ * The panel footer: Save and Cancel. (The DEVEX/CAPEX cost panel's third button, "Recalculate Allocated Cost", sat
+ * between them until D177 removed it; the `extra` slot and `PanelExtraButton` went with it.)
  *
  * The Application Settings panels use the same pair through the optional props below (`look="brand"` etc., or
  * `FormPanel actions`); left out, the output is exactly the canvas pair above.
@@ -317,7 +300,7 @@ export interface PanelButtonsProps {
   /** Default: the enclosing `FormPanel`'s guard (`useFormPanel().requestClose("cancel")`). Pass it outside a panel. */
   onCancel?: () => void;
   /** Disables Save. */
-  disabled?: boolean; extra?: ReactNode;
+  disabled?: boolean;
   /** Tosca identities — the canvas `btn_…_Save` / `btn_…_Cancel` names where known. */
   saveTestId?: string; cancelTestId?: string;
   /** The buttons' `aria-label` — the canvas `AccessibleLabel` where it sets one; the caption otherwise. */
@@ -346,7 +329,7 @@ export interface PanelButtonsProps {
 }
 
 export function PanelButtons({
-  onSave, onCancel, disabled, extra, saveTestId = "panel-save", cancelTestId = "panel-cancel", saveLabel = "Save",
+  onSave, onCancel, disabled, saveTestId = "panel-save", cancelTestId = "panel-cancel", saveLabel = "Save",
   cancelLabel = "Cancel", saveTooltip, subtleWhenDisabled, look = "canvas", saving = false, savingLabel, hint, gap = 10,
 }: PanelButtonsProps) {
   const styles = useStyles();
@@ -372,7 +355,6 @@ export function PanelButtons({
       {...(isBrand ? { style: BRAND_SAVE_FONT } : {})}
       appearance={subtle ? "subtle" : "primary"} icon={<CheckmarkRegular />}
       onClick={onSave} disabled={saving ? true : disabled} title={saveTooltip} aria-label={saveLabel} data-testid={saveTestId}>{saveCaption}</Button>
-    {extra}
     {isBrand
       ? <Button appearance="outline" className={mergeClasses(styles.brandButton, brand.brandOutline, footerHover.hover, gap === 20 && styles.wideGap)}
         icon={<DismissRegular />} disabled={saving} onClick={() => cancel()} aria-label={cancelLabel} data-testid={cancelTestId}>{cancelLabel}</Button>
@@ -396,20 +378,6 @@ export function PanelCancelButton({ onCancel, testId = "panel-cancel", label = "
   const styles = useStyles();
   return <Button className={styles.cancel} icon={<DismissRegular />} onClick={onCancel} disabled={disabled}
     aria-label={label} data-testid={testId}>Cancel</Button>;
-}
-
-/**
- * `btn_Right_Panel_Add_Contract_Calculate_Allocated_Cost` as a control of its own, so the
- * footer slot above stays generic.
- */
-export function PanelExtraButton({ label, onClick, disabled, testId }: {
-  label: string; onClick: () => void; disabled?: boolean;
-  /** Tosca identity — the canvas button name where known. */
-  testId?: string;
-}) {
-  const styles = useStyles();
-  return <Button className={styles.extra} appearance="primary"
-    onClick={onClick} disabled={disabled} aria-label={label} data-testid={testId}>{label}</Button>;
 }
 
 /** A stable `data-testid` fragment from configuration text: "By Start and End Date" → "by-start-and-end-date". */

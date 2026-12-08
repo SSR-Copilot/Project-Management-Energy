@@ -56,7 +56,7 @@ import {
   rowActionKind, approvalIndexes, rowApprovalIn, rowCompleteHighlighted, rowHasNote, showActualTaskState, showApprovalDueDate,
   showCancelApproval, showCancelApprovalIcon, showRequestApproval, showReturnToPrevious, showSave,
   stageTerminalToggle, startClusterNo, stepClockVisible, stepDescriptionLines, stepGateIcon, stepGateVisible,
-  stepStateLabel, taskStateLabel, taskTableRows, terminalButtonVisible, terminalStates,
+  skippedStepIsMuted, stepStateLabel, taskStateLabel, taskTableRows, terminalButtonVisible, terminalStates,
   toYmd, trackingFor, truncateHolding, TASK_TABLE_HEADERS, ymdToLocalIso,
   type ApprovalIndexes, type ApprovalSettingsState,
   type ChecklistRow, type PanelState, type SequenceEntry, type TerminalKind, type TerminalStaging,
@@ -813,6 +813,7 @@ function CheckListScreenBody() {
 
   /* ── the stepper cards (`cmp_CheckList_Project_States`) — every visible state; skipped clusters muted. */
   const currentId = current?.id;
+  const draftTrackingOfDisplay = trackingFor(trackings, display.find((s) => s.name === "Draft")?.id ?? null);
   const steps: ProjectStateStep[] = useMemo(() => (loading ? [] : display.map((step, index) => {
     const stepTracking = trackingFor(trackings, step.id);
     const stepGate = gateFor(gates, step);
@@ -822,7 +823,8 @@ function CheckListScreenBody() {
       lines: stepDescriptionLines(step),
       stateLabel: stepStateLabel(stepTracking, index),
       selected: step.id === currentId,
-      skipped: Boolean(step.isSkippedDisplayOnly),
+      // D178: muted only while the project is still in Draft; once it has moved on they show the plain Completed green.
+      skipped: skippedStepIsMuted(step.isSkippedDisplayOnly, draftTrackingOfDisplay),
       gate: stepGateVisible(step, index === display.length - 1)
         ? {
           icon: stepGateIcon(stepGate),
@@ -833,7 +835,7 @@ function CheckListScreenBody() {
         : null,
       clock: stepClockVisible(stepTracking),
     };
-  })), [loading, display, trackings, gates, currentId]);
+  })), [loading, display, trackings, gates, currentId, draftTrackingOfDisplay]);
 
   /* ── panels */
   const openPanel = (form: { kind: "cluster" } | { kind: "checklist"; row: ChecklistRow }) => {

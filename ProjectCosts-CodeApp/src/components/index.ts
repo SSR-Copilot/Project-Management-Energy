@@ -11,7 +11,7 @@ export { InformationPopUp } from "./InformationPopUp";
 export type { InformationPopUpProps } from "./InformationPopUp";
 export { EmptyState } from "./EmptyState";
 export { ErrorBoundary } from "./ErrorBoundary";
-export { Choices, CostField, CostSelect, PanelButtons, PanelCancelButton, PanelExtraButton, testIdPart } from "./CanvasFields";
+export { Choices, CostField, CostSelect, PanelButtons, PanelCancelButton, testIdPart } from "./CanvasFields";
 export type { PanelButtonsProps } from "./CanvasFields";
 export { NumericField, ReadOnlyField, TextAreaField, TextField } from "./Fields";
 export type { NumericFieldProps, ReadOnlyFieldProps, TextAreaFieldProps, TextFieldProps } from "./Fields";

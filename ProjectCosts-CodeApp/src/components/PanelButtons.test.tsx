@@ -134,13 +134,12 @@ describe("PanelButtons look=canvas (the cost / PM panels, unchanged by the Setti
     expect(screen.getByTestId("panel-save").className).not.toBe(screen.getByTestId("panel-cancel").className);
   });
 
-  it("UT-PANELBTN-003 The extra slot sits between Save and Cancel; subtleWhenDisabled only applies while disabled", () => {
-    const { unmount } = mount({ extra: <span data-testid="extra">E</span> });
+  it("UT-PANELBTN-003 Save comes before Cancel and nothing sits between them (the extra slot went with Recalculate Allocated Cost, D177); subtleWhenDisabled only applies while disabled", () => {
+    const { unmount } = mount({});
     const save = screen.getByTestId("panel-save");
-    const extra = screen.getByTestId("extra");
     const cancel = screen.getByTestId("panel-cancel");
-    expect(save.compareDocumentPosition(extra) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(extra.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(save.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(save.nextElementSibling).toBe(cancel);
     const enabledClass = save.className;
     unmount();
     mount({ subtleWhenDisabled: true });

@@ -1727,6 +1727,17 @@ The effect depends on where the user clicked last, which is why it looks like "u
 
 **Fixed (4 Dec 2026), D176.** One helper, `dateColumn` (`data/odata.ts`, beside `dateOnlyOf`, rule 17): blank → `null`, text that starts with `yyyy-mm-dd` → those ten characters, any other text unchanged (Dataverse still reports it). Every write of a date-only project column goes through it: the six milestone columns in `planSaveMilestones`, the five cluster columns in `clearSkippedMilestones` (shared by the Milestones save) and `clusterPanelPatch` (General Data's cluster panel), and `vsb_acquisitiondate` in General Data's project patch. Tests UT-MSTONE-DATECOL-001..003, UT-GDATA-040b. Not written by the app, so not at risk today: `vsb_startdate`, `vsb_startsales`, `overriddencreatedon`.
 
+### CA-49 · Edit Cost, DEVEX CAPEX Add/Edit Cost panel: "Recalculate Allocated Cost" button removed; Save rounds the months itself (8 Dec 2026, uncommitted)
+
+**What it was.** For an Individual distribution the panel footer had a button that rounded every month to a whole number and rewrote the total. The canvas Save formula runs the same pass, so the button was optional there too; pressing it only changed what the user saw before Save.
+**Fixed (8 Dec 2026), D177.** The button and its helpers are deleted. Save rounds an Individual / Absolute month (`roundedAbsoluteMonths`) and checks the rounded sum (`individualSaveError`), so the stored rows are what the canvas stores. **DIVERGENCE** from the canvas (no button), no change to stored data. Tests UT-CAPEXR-210..214, UT-CAPEXRECALC-001..005, UT-PANELBTN-003. The test id `btn_Right_Panel_Add_Contract_Calculate_Allocated_Cost` no longer exists.
+
+### CA-50 · Cluster Check List, stage bar: the clusters skipped by a later start cluster stay faded after the move out of Draft (reported 8 Dec 2026, fixed the same day, uncommitted)
+
+**Reported.** For a project that starts at Cluster 3, before the move Draft is full green and Cluster 1 and 2 are faded; after the move, Cluster 1 and 2 stay faded, and should look like Draft.
+**Root cause.** `ProjectStates.tsx` fades a card (`opacity: 0.55`) whenever its step has `skipped`, and `Screen.tsx` set `skipped` from `isSkippedDisplayOnly` alone. That flag depends only on the start cluster, so it never turns off. The canvas never reads that flag for the look; the fade is an addition of the reference build.
+**Fixed (8 Dec 2026), D178.** `skippedStepIsMuted` (`checklist/rules.ts`): faded only while Draft is not Completed. After the move Cluster 1 and 2 are full Completed green like Draft. Not affected: projects that start at Greenfield or Cluster 1 (Owned) have no skipped step at all; Draft, the start cluster and later clusters are never faded. Tests UT-CHKLST-012b, UT-CHKLST-012c.
+
 ---
 
 ## Verification notes

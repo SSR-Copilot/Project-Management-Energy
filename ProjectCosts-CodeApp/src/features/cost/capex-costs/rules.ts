@@ -246,6 +246,16 @@ export function paymentsAsPercent(line: CostLine): CostLine {
   };
 }
 
+/**
+ * An ABSOLUTE individual distribution's months as the canvas Save stores them: `Round(JanUIv, 0)`, whole currency units
+ * (`JanSv`, `Capex Costs Screen.pa.yaml:17574`). A month that is not a finite number is not a row at all (the canvas turns it
+ * into `Blank()`). Percent months are never rounded here; `resolvedPayments` converts them to money.
+ */
+export const roundedAbsoluteMonths = (payments: readonly Payment[]): Payment[] =>
+  payments
+    .filter((p) => Number.isFinite(p.amount))
+    .map((p) => ({ ...p, amount: Math.round(p.amount) }));
+
 /** Everything the panel would write, for the current form state. */
 export function proposedPayments(
   line: CostLine | null,
@@ -347,6 +357,14 @@ export function resolvedPayments(
   costValue: string,
   proposed: readonly Payment[],
 ): Payment[] {
+  /*
+   * DIVERGENCE (D177): the "Recalculate Allocated Cost" button is removed (product owner, 8 Dec 2026). The canvas Save
+   * runs that button's pass itself (`JanSv: Round(JanUIv, 0)`, `Capex Costs Screen.pa.yaml:17574`) and writes the `*Save`
+   * values, so an ABSOLUTE individual month is saved as a whole number whether or not the button was pressed. This app's
+   * Save had no such rounding (only the button did), so the rounding now lives here, in the one place every save, total and
+   * check reads `proposed` from. `roundedAbsoluteMonths` is the same `Math.round` the button used.
+   */
+  if (line.distribution === "individual" && line.distributionScheme === "absolute") return roundedAbsoluteMonths(proposed);
   if (line.distribution !== "individual" || line.distributionScheme !== "percent") return [...proposed];
   const totalForPct = typedTotal(costValue) ?? line.totalCost ?? 0;
   const converted = individualDistribution(
@@ -455,7 +473,9 @@ export function individualSaveError(
     if (rounded < 100) return INDIVIDUAL_SAVE_ERROR.below;
     return null;
   }
-  return sum === 0 ? INDIVIDUAL_SAVE_ERROR.none : null;
+  // Absolute: the canvas tests `Sum(colNewEditPanelCost, TotalSave) > 0`, the sum of the ROUNDED months (D177), so 0.4 alone is "No cost".
+  const roundedSum = rawProposed.reduce((a, p) => a + (Number.isFinite(p.amount) ? Math.round(p.amount) : 0), 0);
+  return roundedSum === 0 ? INDIVIDUAL_SAVE_ERROR.none : null;
 }
 
 /**
@@ -648,8 +668,8 @@ export function monthAmountErrors(
  * Whether any month is out of RANGE — the subset of `monthAmountErrors` that Save blocks on.
  *
  * A format error (a decimal where the scheme wants a whole number, two decimals where it
- * wants one) is NOT a Save blocker: "Recalculate Allocated Cost" is `Round(…, 0)` and exists
- * precisely to fix those, so refusing to Save would also make the rounding unreachable. A
+ * wants one) is NOT a Save blocker: Save itself does `Round(…, 0)` (D177) and so fixes
+ * those, and refusing to Save would also make the rounding unreachable. A
  * figure past the ceiling, or a percentage over 100, is a different matter — rounding cannot
  * rescue it and the canvas' own gate lets it through, which is a source defect rather than a
  * design.

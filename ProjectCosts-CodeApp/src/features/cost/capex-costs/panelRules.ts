@@ -11,7 +11,7 @@
  * none of this may be inlined there.
  */
 import { round } from "@/domain/numeric";
-import type { CostLine, Payment } from "../costing/model";
+import type { CostLine } from "../costing/model";
 import { COMMENTS_SAVING } from "./comments";
 
 /* ═════════════════════════════════════════════ cluster checkboxes (G12) ══ */
@@ -391,97 +391,6 @@ export const PAID_CONFIRM_TEXT_HEIGHT = 75;
 export const CONFIRM_BUTTON_WIDTH = 96;
 export const confirmButtonWidth = (confirmLabel: string): number =>
   (confirmLabel === "Confirm All" ? 120 : CONFIRM_BUTTON_WIDTH);
-
-/* ═══════════════════════════════════ Recalculate Allocated Cost (footer) ══ */
-
-/**
- * `btn_Right_Panel_Add_Contract_Calculate_Allocated_Cost.Visible`
- * (`CapexScreenCode.txt:17992`):
- *
- *     =rad_AddContract_RightPanel_DistributionType_1.Selected.Value
- *          = 'Distribution Type'.'Individual Distribution'
- *
- * An equal distribution computes its months from the total, the clusters/dates and the
- * frequency, so there is nothing for the user to recalculate — the button is simply absent.
- */
-export const recalculateVisible = (line: CostLine | null): boolean =>
-  line?.distribution === "individual";
-
-/**
- * `Text: ="Recalculate Allocated Cost "` — `CapexScreenCode.txt:17991`. The canvas string has
- * a trailing space; this does not, because it is centred in a fixed 220 px button either way
- * and the space would only show up in the accessible name.
- */
-export const RECALCULATE_ALLOCATED_COST = "Recalculate Allocated Cost";
-
-/**
- * …and its `DisplayMode` (`CapexScreenCode.txt:17541-17555`):
- *
- *     =If(And(Or(Not(IsBlank(Value(txt_AddContract_RightPanel_TotalCost_1.Value))),
- *                And(DistributionType = 'Individual Distribution',
- *                    DistributionScheme = 'Absolute Values')),
- *             locEditSaveButtonEnabled),
- *         DisplayMode.Edit, DisplayMode.Disabled)
- *
- * `locEditSaveButtonEnabled` is the canvas' dirty flag, and it is the SAME final clause the
- * Save button's own `DisplayMode` ends on (`:17387`) — so `saveEnabled` here is this app's
- * Save gate (`canSaveContract` + the inline validators), which plays that role.
- *
- * The `Or` matters: an absolute individual distribution needs no total at all, because its
- * money is typed month by month, so it may be recalculated with the Total Costs box empty.
- */
-export function recalculateEnabled(args: {
-  line: CostLine | null;
-  costValue: string;
-  saveEnabled: boolean;
-}): boolean {
-  if (!args.line) return false;
-  const hasTotal = Number.isFinite(Number(args.costValue)) && args.costValue.trim() !== "";
-  const absoluteIndividual =
-    args.line.distribution === "individual" && args.line.distributionScheme === "absolute";
-  return (hasTotal || absoluteIndividual) && args.saveEnabled;
-}
-
-/**
- * What pressing it DOES — `colNewEditPanelCostProcessed` (`CapexScreenCode.txt:17558-17990`).
- *
- * The canvas button walks `gal_IndividualCost_Items_1.AllItems`, reads the twelve month text
- * boxes of every year row and rebuilds the gallery's backing collection from them:
- *
- *     JanUIv: If(IsBlank(G.txt_…_FirstMonth_24.Value) || !IsNumeric(G.txt_…_FirstMonth_24.Value),
- *                Blank(), Value(G.txt_…_FirstMonth_24.Value))          // :17624-17630
- *     JanSv:  If(IsBlank(JanUIv), Blank(),
- *                If(isPctScheme && totalCostForPct <> 0,
- *                   Round(totalCostForPct * JanUIv / 100, 0),
- *                   Round(JanUIv, 0)))                                  // :17664-17677
- *     TotalUI: Sum(Coalesce(JanUIv, 0), …)   TotalSave: Sum(Coalesce(JanSv, 0), …)
- *     ClearCollect(colNewEditPanelCost, colNewEditPanelCostProcessed)   // :17987-17990
- *
- * It is a SANITISE-AND-ROUND pass, not a redistribution: nothing moves between months. Two
- * things actually change, and this reproduces both:
- *
- *   - a month whose box is empty or not a number becomes `Blank()`, i.e. it stops being a row
- *     at all (`reconcilePayments` then emits the delete for it);
- *   - for an ABSOLUTE scheme the kept months are `Round(·, 0)` — whole currency units.
- *
- * A PERCENT scheme's months are deliberately left alone: the canvas stores the typed figure
- * raw in `JanUI` and rounds only the `JanSv` mirror, which `resolvedPayments` in `rules.ts`
- * already computes on every render. Rounding the percentages here would change what the user
- * sees in the boxes, which the canvas does not do.
- *
- * `TotalUI`/`TotalSave` are the two numbers the `Allocated Cost:` labels read, and this app
- * derives them per render from the same payments — so re-deriving them is the assignment.
- */
-export function recalculatedPayments(
-  payments: readonly Payment[],
-  distributionScheme: CostLine["distributionScheme"],
-): Payment[] {
-  return payments
-    .filter((p) => Number.isFinite(p.amount))
-    .map((p) => (distributionScheme === "absolute"
-      ? { ...p, amount: Math.round(p.amount) }
-      : { ...p }));
-}
 
 /* ═══════════════════════════════════ Distribution / Distribution Scheme ══ */
 

@@ -34,7 +34,6 @@ import {
   FormPanel,
   LoadingOverlay,
   PanelButtons,
-  PanelExtraButton,
   WriteStatus,
   useStandardValueClass,
   ExpandChevron, useNotify,
@@ -81,13 +80,12 @@ import {
   MSG,
   PAID_CONFIRM_BOX_HEIGHT, PAID_CONFIRM_DESCRIPTION, PAID_CONFIRM_TEXT_HEIGHT,
   PAID_CONFIRM_TITLE,
-  RECALCULATE_ALLOCATED_COST,
   allocatedCostLabel, capexWriteStatusLabel, PAID_SAVING, PAID_CONFIRMED_SAVING, clusterCheckboxState, confirmButtonWidth,
   defaultSelectedYear, deleteContractDescription,
   LOADING_COST, LOADING_DATA,
   distributionLocked, enabledClusters, gridActionAllowed, isoToMonthYear, monthYearLabel,
   monthYearToIso,
-  onStartSelectedYear, previousYearFloor, recalculateEnabled, recalculateVisible, recalculatedPayments,
+  onStartSelectedYear, previousYearFloor,
   savingCostLabel,
 } from "./panelRules";
 import { costWriteStatusLabel, writeCommandsDisabled } from "@/domain/writeGuard";
@@ -826,9 +824,9 @@ export default function CapexCostsScreen() {
   /*
    * SAVE IS NOT GATED ON `monthErrors`, and that is the canvas' own choice. All twelve
    * references to `lbl_…_FirstMonth_ErrorMessage_*.Visible` are layout arithmetic —
-   * `If(…Visible, LabelBeforeHeight+12, LabelBeforeHeightErr)` — and no Save or Recalculate
-   * DisplayMode reads them. It has to be that way for Absolute Values: "Recalculate Allocated
-   * Cost" exists to `Round(…, 0)` the months you typed, so gating it on "this month is not a
+   * `If(…Visible, LabelBeforeHeight+12, LabelBeforeHeightErr)` — and no Save
+   * DisplayMode reads them. It has to be that way for Absolute Values: Save itself `Round(…, 0)`s the months you typed
+   * (D177; it was the "Recalculate Allocated Cost" button's job too), so gating it on "this month is not a
    * whole number" would make the rounding unreachable.
    *
    * The consequence is that a % month above 100 can still be saved. That is a SOURCE DEFECT,
@@ -1016,7 +1014,7 @@ export default function CapexCostsScreen() {
   /**
    * What the year gallery shows. The canvas gallery is `colNewEditPanelCost`, built when the panel opens; an Equal
    * Distribution is only spread on Save, so the gallery keeps the opening figures — 0 for a new contract, the stored
-   * months for an existing one — instead of previewing the split (there is no Recalculate button in that mode).
+   * months for an existing one — instead of previewing the split (the Recalculate button, removed in D177, never existed in that mode).
    */
   const galleryPayments = edit?.distribution === "equal" ? edit.payments : rawProposed;
 
@@ -1086,29 +1084,12 @@ export default function CapexCostsScreen() {
         saveTestId="btn_GeneratorData_RightPanel_Form_PvModuleType_Buttons_Save"
         cancelTestId="pcf_btn_GeneratorData_RightPanel_Form_PvModuleType_Buttons_Cancel_2"
         /*
-         * `btn_Right_Panel_Add_Contract_Calculate_Allocated_Cost` — the third footer button,
-         * between Save and Cancel (`CapexScreenCode.txt:17537-17993`). Present only for an
-         * Individual Distribution, because that is the only mode whose months are typed.
+         * DIVERGENCE (D177): the canvas' third footer button, `btn_Right_Panel_Add_Contract_Calculate_Allocated_Cost`
+         * ("Recalculate Allocated Cost", between Save and Cancel), is removed on the product owner's decision. Its work, rounding
+         * an absolute month to whole units and dropping a box that is not a number, is done by Save itself, as in the canvas
+         * (`resolvedPayments`, `withoutClearedMonths`).
          */
-        extra={recalculateVisible(edit) ? (
-          <PanelExtraButton label={RECALCULATE_ALLOCATED_COST}
-            testId="btn_Right_Panel_Add_Contract_Calculate_Allocated_Cost"
-            // `locEditSaveButtonEnabled` is the canvas DIRTY flag (set `true` by every field's OnChange), not the Save gate:
-            // Recalculate is live once anything is edited, even while Save is still disabled (e.g. no Description).
-            disabled={busy || !recalculateEnabled({ line: edit, costValue, saveEnabled: touched })}
-            onClick={() => {
-              if (!edit) return;
-              // The boxes show the rounded figures, not the text that was typed (D93/D90). Text that could not be read
-              // as a number ("abc") leaves its box BLANK, as the Canvas does (`Value()` of it is blank), not "0" (CAPEX-085, D91).
-              // The model keeps 0 for it, so nothing stored is deleted by typing a letter.
-              setMonthText(Object.fromEntries(
-                Object.entries(monthText)
-                  .filter(([, text]) => parseNumber(text, locale) === undefined)
-                  .map(([key]) => [key, ""]),
-              ));
-              update({ payments: recalculatedPayments(edit.payments, edit.distributionScheme) });
-            }} />
-        ) : undefined} />}>
+      />}>
       {edit ? <div className={styles.panelColumns}>
         {/* ── left: the form ─────────────────────────────────────────────── */}
         <div className={styles.formColumn}>

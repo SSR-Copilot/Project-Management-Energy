@@ -2827,6 +2827,19 @@ export const ARIA = {
  * Canceling and no tracking show nothing, except the FIRST card with no tracking, which reads
  * "In Progress". Skipped clusters show their real state (D29 — the code forced "Not Started").
  */
+/**
+ * Whether a skipped cluster's card is drawn muted (D178, CA-50).
+ *
+ * The canvas computes `IsSkippedDisplayOnly` (`Project General CheckList Screen.pa.yaml:759`) but NO control reads it (it
+ * appears once in the whole canvas source), so the canvas never mutes a card: a cluster the project skipped shows the plain
+ * Completed green. The muting (`opacity: 0.55`) came from the reference build. It is kept only for what the product owner
+ * confirmed as correct: while the project is still in Draft, the clusters it will skip read as "already passed" in a paler green.
+ * Once the project has moved on (the Draft tracking is Completed) they are drawn exactly like Draft, a full Completed green.
+ */
+export function skippedStepIsMuted(isSkippedDisplayOnly: boolean | undefined, draftTracking: TrackingRow | null): boolean {
+  return Boolean(isSkippedDisplayOnly) && draftTracking?.approvalClusterState !== ACS.completed;
+}
+
 export function stepStateLabel(tracking: TrackingRow | null, index: number): string {
   switch (tracking?.approvalClusterState) {
     case ACS.inProgress: return "In Progress";

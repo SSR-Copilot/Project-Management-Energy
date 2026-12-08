@@ -17,7 +17,7 @@ import {
   needsClusterLinkageConfirmation,
   newCostLine, paidToggleNeedsConfirmation, panelTitle, parseByClusterJson,
   parseStartEndJson, paymentIdsByMonth, planDeleteContract, proposedPayments, reconcilePayments,
-  resolveCategory, resolveEqualMode, resolvePaidTarget, resolvedPayments, startEndJson,
+  resolveCategory, resolveEqualMode, resolvePaidTarget, resolvedPayments, roundedAbsoluteMonths, startEndJson,
   totalCostForPercent, totalCostMax, validateEndMonthYear, validateStartMonthYear,
   validateTotalCost,
   validateMonthAmount, monthAmountErrors, hasMonthRangeError, gridPayer,
@@ -1227,9 +1227,9 @@ describe("monthAmountErrors", () => {
 });
 
 describe("hasMonthRangeError", () => {
-  // Save blocks on a RANGE error but not on a format one: "Recalculate Allocated Cost" is
-  // `Round(…, 0)`, so it can rescue a decimal and never a figure past the ceiling.
-  it("UT-CAPEXR-068 ignores a decimal, which Recalculate rounds away", () => {
+  // Save blocks on a RANGE error but not on a format one: Save itself does `Round(…, 0)` (D177), so it can rescue a decimal
+  // and never a figure past the ceiling.
+  it("UT-CAPEXR-068 ignores a decimal, which Save rounds away", () => {
     expect(hasMonthRangeError(
       [{ year: 2026, month: 1, amount: 1250.6 }], "absolute", "Germany",
     )).toBe(false);
@@ -1349,6 +1349,43 @@ describe("resolvedPayments: % Values convert against the TYPED total (canvas `lo
       payments: [pay(2024, 12, 123), pay(2025, 1, 222), pay(2025, 2, 321)],
     });
     expect(money(absolute, "333")).toEqual([123, 222, 321]);
+  });
+});
+
+describe("Save rounds an Individual / Absolute month itself; the Recalculate Allocated Cost button is gone (D177)", () => {
+  // Canvas Save: `JanSv: Round(JanUIv, 0)` and it writes the `*Save` values (`Capex Costs Screen.pa.yaml:17574`).
+  const absolute = (payments: Payment[]) => line({ distribution: "individual", distributionScheme: "absolute", payments });
+
+  it("UT-CAPEXR-210 an absolute month is saved as a whole number: 1250.6 becomes 1251, ids and paid flags kept", () => {
+    const l = absolute([{ id: "c1", year: 2016, month: 6, amount: 1250.6, paid: true }]);
+    expect(resolvedPayments(l, "", proposedPayments(l, "", []))).toEqual([{ id: "c1", year: 2016, month: 6, amount: 1251, paid: true }]);
+    expect(roundedAbsoluteMonths([pay(2016, 1, 1.4), pay(2016, 2, 2.5)]).map((p) => p.amount)).toEqual([1, 3]);
+  });
+
+  it("UT-CAPEXR-211 a month that is not a finite number is not a row; the input is not mutated", () => {
+    const input = [pay(2016, 1, 1.4), pay(2016, 2, Number.NaN)];
+    expect(roundedAbsoluteMonths(input).map((p) => p.month)).toEqual([1]);
+    expect(input[0]!.amount).toBe(1.4);
+  });
+
+  it("UT-CAPEXR-212 the stored Total Cost is the sum of the ROUNDED months, so it is a whole number for the integer column", () => {
+    const l = absolute([pay(2016, 1, 1250.6), pay(2016, 2, 0.4)]);
+    const money = resolvedPayments(l, "", proposedPayments(l, "", []));
+    expect(contractTotalToStore(l, "", money)).toBe(1251);
+  });
+
+  it("UT-CAPEXR-213 'No cost is allocated.' tests the rounded sum: 0.4 alone is no cost, 0.5 is 1", () => {
+    expect(individualSaveError("individual", "absolute", [{ amount: 0.4 }])).toBe(INDIVIDUAL_SAVE_ERROR.none);
+    expect(individualSaveError("individual", "absolute", [{ amount: 0.5 }])).toBeNull();
+    // % Values sum the raw figures, as the canvas `TotalUI`.
+    expect(individualSaveError("individual", "percent", [{ amount: 99.96 }])).toBeNull();
+  });
+
+  it("UT-CAPEXR-214 % months are not rounded here (resolvedPayments converts them to money), and an Equal distribution is untouched", () => {
+    const pct = line({ distribution: "individual", distributionScheme: "percent", totalCost: 1000, payments: [pay(2016, 1, 33.3)] });
+    expect(resolvedPayments(pct, "1000", pct.payments).map((p) => p.amount)).toEqual([333]);
+    const equal = line({ distribution: "equal" });
+    expect(resolvedPayments(equal, "", [pay(2016, 1, 1.4)]).map((p) => p.amount)).toEqual([1.4]);
   });
 });
 
