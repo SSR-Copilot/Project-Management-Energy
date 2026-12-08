@@ -9339,7 +9339,7 @@ The rest of the checklist ran as in §7: `npm ci` exit 0; `check:power` 96 regis
 3. **Not a divergence from the canvas:** the canvas reads the project on every visit (`OnVisible`). This restores that result for the page lock after a save. No write, no canvas string and no privilege changes.
 4. Kept: the warm-up (D141) and the 30 s `staleTime`; nothing else about performance changes.
 5. Tests: UT-GENLOCK-001..005 (`generators/lockAfterSave.test.tsx`: the old list leaves the page locked, both new lists unlock it, a closed screen costs no request, both lists carry the key); UT-GDATA-OPT-101 and 102 updated for the fifth key.
-6. Not done (decision for the product owner): the same stale-copy exposure exists, with lower likelihood, for the Check List, Team, Planning and Grid Operator project reads that `app/pmScreenPrefetch.ts` fills at a deep-link boot. They are not touched here.
+6. **Done in D183 (8 Dec 2026):** the same stale-copy exposure for the Check List, Team, Planning and Grid Operator project reads (and Revenues and Finance) that `app/pmScreenPrefetch.ts` fills at a deep-link boot. They are not touched here.
 7. Not verified: the timing in the real QA app. The fit with the report (5 to 22 s, Acquired projects every time, own development rarely, Check List unaffected) comes from the cache design, not from a measurement there.
 
 ## D180 — Add Costs from Table: a cost under an Account (or under a sub-account the sheet does not hold) has only its own error line (8 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
@@ -9669,3 +9669,15 @@ Note (8 Dec 2026): CA-51 (`7930a2d`, Production PV panel spacing, Azure bug 1541
 4. **The PBI text says COD + 5. Neither the canvas nor the code app has that rule** (both use COD + 3). Implemented as COD + 3, i.e. identical to the panel, as the product owner asked. If COD + 5 is really wanted it is one number in `panelYears` (`+ 3`), which then changes the panel and the Add Costs from Table sheet as well. Needs the PBI author's confirmation.
 5. Tests: UT-CLU-031..037 (`clusters.test.ts`); UT-CAPEX-YEARS-001 (`Screen.test.tsx`: dropdown equals the panel's year rows, no End Date year); UT-CAPEX-NOSPIN-010 and the "opens on today's year" test updated.
 6. Not verified live: no project with a long End Date was available to the product owner; the E2E parity suite was not run.
+
+## D183 — Every Project Management save that can change a page-lock input marks all screens' cached project rows stale (8 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
+
+**Status:** committed and deployed to DEV (8 Dec 2026, with this entry), NOT product-approved, not run on QA. Bug CA-56 in `01-BUGS-FOUND.md` (the per-screen analysis); file 13. Azure bug 15497, all screens. Extends D179 and D181; closes D179 item 6.
+**Requested by:** the product owner (8 Dec 2026): the blocking condition of every screen must be evaluated on the current data.
+
+1. `pmProjectCopyKeys(projectId)` (`data/pmProjectCopies.ts`) lists the project-row read of every screen that has one. `usePlanWrite({ projectCopiesOf })` marks each of them stale after the job (`Query.invalidate()`, exactly what `invalidateQueries({ refetchType: "none" })` does), except the keys the job already refreshes, which keep their real refetch.
+2. Applied to the five saves that can change a lock input: General Data, Milestones, Generators, Production, Check List. Not applied to Team, Planning, Grid Operator, Revenues and Finance (no lock input is written there; a test pins both sets, UT-PMCOPIES-029). A future screen that writes a lock input passes the option; a future screen with a project read adds its key to the list (UT-PMCOPIES-001/002 fail on a renamed key).
+3. Effect: a closed screen costs no request; it reads fresh on its next visit instead of reusing a copy up to 30 s old. A mounted screen's own copy is in its job's list as before. The 30 s `staleTime`, the warm-up and the boot prefetch are unchanged.
+4. **Not a divergence from the canvas:** the canvas reads the project on every visit (`OnVisible`). No write, string or privilege changes.
+5. Known remainder: a stale copy is shown for the length of its re-read when the page opens (stale-while-revalidate, as for Generators after D179), not a blank page. Cross-tab or cross-user changes are not covered (only `refetchOnWindowFocus`).
+6. Tests: UT-PMCOPIES-001..003 (the list against each screen's real key), 010..014 (the option: the bug without it, stale and no fetch with it, the next screen reads fresh, an own key keeps its refetch, a failed save), 02x (four saves, real hooks), 029; UT-PRODHOOK-006.

@@ -299,5 +299,6 @@ export function useMilestoneWrites(projectId: string | undefined) {
     invalidate: milestoneReloadKeys(projectId),
     action: "change this project's milestones",
     errorText: projectSaveErrorText,
+    ...(projectId ? { projectCopiesOf: projectId } : {}),
   });
 }

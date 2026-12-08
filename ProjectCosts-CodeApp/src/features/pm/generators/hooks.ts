@@ -343,6 +343,7 @@ export function useGeneratorWrites(projectId: string | undefined) {
     invalidate: [qk.generatorsAll(id), qk.project(id), qk.milestoneProject(id), qk.generalDataProject(id), qk.production(id, "project")],
     action: "change this project's generators",
     refresh: "background",
+    ...(projectId ? { projectCopiesOf: projectId } : {}),
   });
 }
 

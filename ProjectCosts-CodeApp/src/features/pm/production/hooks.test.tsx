@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 import type { WritePlan } from "@/data/writePlan";
 import { CHOICE_PRODUCTION, ES, ES_PRODUCTION } from "@/data/dataverseNames";
 import { qk } from "@/data/keys";
+import { pmProjectCopyKeys } from "@/data/pmProjectCopies";
 import { setGeneratorsPerfFlags } from "@/data/generatorsPerfFlags";
 import { UI, type EnergyYieldRow, type ProductionProject } from "./rules";
 
@@ -70,7 +71,7 @@ function held() {
   const reload = new Promise<void>((resolve) => { finish = resolve; });
   const invalidate = vi.spyOn(qc, "invalidateQueries").mockReturnValue(reload);
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
-  return { wrapper, invalidate, finish: () => finish(), reload };
+  return { qc, wrapper, invalidate, finish: () => finish(), reload };
 }
 
 afterEach(() => { s.runs.length = 0; s.yieldReads.length = 0; s.project = null; setGeneratorsPerfFlags(null); });
@@ -109,6 +110,19 @@ describe("useProductionWrites (D108)", () => {
     const keys = h.invalidate.mock.calls.map((c) => (c[0] as { queryKey: readonly unknown[] }).queryKey);
     expect(keys).toEqual([qk.productionAll("p1"), qk.milestoneProject("p1"), qk.generalDataProject("p1")]);
     expect(keys).not.toContainEqual(qk.project("p1"));
+  });
+
+  it("UT-PRODHOOK-006 a write marks EVERY other screen's cached project copy stale, so no page keeps a lock the new Net Yield p50 lifts (D183)", async () => {
+    s.yieldReads.push([row()], [row({ status: 1 })]);
+    s.project = project();
+    const h = held();
+    for (const key of pmProjectCopyKeys("p1")) h.qc.setQueryData(key, { id: "p1", preSave: true });
+    const { result } = renderHook(() => useProductionWrites("p1"), { wrapper: h.wrapper });
+    await act(async () => { await result.current.changeStatus(row()); });
+    const own = h.invalidate.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown }).queryKey));
+    const others = pmProjectCopyKeys("p1").filter((k) => !own.includes(JSON.stringify(k)));
+    expect(others.length).toBeGreaterThanOrEqual(7);
+    for (const key of others) expect(h.qc.getQueryState(key)?.isInvalidated, JSON.stringify(key)).toBe(true);
   });
 
   it("UT-PRODHOOK-002 the progress closes once the writes land; `refreshing` holds until the reload ends", async () => {

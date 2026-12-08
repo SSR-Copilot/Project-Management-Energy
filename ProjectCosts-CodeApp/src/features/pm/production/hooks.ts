@@ -155,6 +155,7 @@ export function useProductionWrites(projectId: string | undefined) {
     invalidate: [qk.productionAll(id), qk.milestoneProject(id), qk.generalDataProject(id)],
     action: "change this project's energy yields",
     refresh: "background",
+    ...(projectId ? { projectCopiesOf: projectId } : {}),
   });
 
   /**

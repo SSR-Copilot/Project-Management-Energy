@@ -33,6 +33,7 @@ import {
   executePlan, PlanError, PlanRefusedError, PlanShapeError, type LandedRow, type PlanFailure, type PlanResult,
 } from "./executePlan";
 import { changeCount, planEngineFlags, type WritePlan } from "./writePlan";
+import { pmProjectCopyKeys } from "./pmProjectCopies";
 
 /** One write: a ready plan, or a function that reads what it needs and returns the plan. */
 export interface PlanJob {
@@ -176,6 +177,13 @@ export function usePlanWrite(opts: {
    * that would read the old data.
    */
   refresh?: "await" | "background";
+  /**
+   * D183: the project this save belongs to, for a save that can change what a PAGE LOCK reads (Project ID, the milestone dates, Total
+   * Capacity, Net Yield p50, the cluster state). After the writes, the cached project row of EVERY Project Management screen
+   * (`pmProjectCopyKeys`) that the job does not already refresh is marked stale, never fetched: a mounted screen re-reads (its own copy is
+   * in the job's list), a closed one reads fresh when it opens, so no page keeps a lock the save has just lifted.
+   */
+  projectCopiesOf?: string;
 }) {
   const qc = useQueryClient();
   const [progress, setProgress] = useState<string | null>(null);
@@ -215,8 +223,16 @@ export function usePlanWrite(opts: {
     },
     onSettled: (_data, _error, job) => {
       const stale = new Set((job?.staleOnly ?? []).map((key) => JSON.stringify(key)));
-      const reload = Promise.all((job?.invalidate ?? opts.invalidate).map((queryKey) =>
+      const keys = job?.invalidate ?? opts.invalidate;
+      const reload = Promise.all(keys.map((queryKey) =>
         qc.invalidateQueries(stale.has(JSON.stringify(queryKey)) ? { queryKey, refetchType: "none" } : { queryKey })));
+      if (opts.projectCopiesOf) {
+        const own = new Set(keys.map((key) => JSON.stringify(key)));
+        for (const queryKey of pmProjectCopyKeys(opts.projectCopiesOf)) {
+          // `Query.invalidate()` is what `invalidateQueries({ refetchType: "none" })` does: mark stale, fetch nothing.
+          if (!own.has(JSON.stringify(queryKey))) qc.getQueryCache().findAll({ queryKey }).forEach((query) => query.invalidate());
+        }
+      }
       if (opts.refresh !== "background") return reload;
       pendingRefreshes.current += 1;
       setRefreshing(true);

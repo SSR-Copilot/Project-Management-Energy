@@ -227,6 +227,7 @@ export function useGeneralDataWrites(projectId: string | undefined) {
     invalidate: keys,
     action: "change this project's general data",
     errorText: projectSaveErrorText,
+    ...(projectId ? { projectCopiesOf: projectId } : {}),
   });
   /** OPT-13: the real reload of the screen's keys, for a first job that only marked them stale and then failed. */
   const reloadAll = () => Promise.all(keys.map((queryKey) => qc.invalidateQueries({ queryKey })));

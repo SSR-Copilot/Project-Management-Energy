@@ -336,6 +336,7 @@ export function useChecklistWrites(projectId: string | undefined) {
   const w = usePlanWrite({
     invalidate: checklistWriteKeys(id),
     action: "change this project's checklist",
+    ...(projectId ? { projectCopiesOf: projectId } : {}),
   });
   const ctx = (project: ChecklistProject) => ({ projectId: project.id, owningBusinessUnitId: project.owningBusinessUnitId });
 
