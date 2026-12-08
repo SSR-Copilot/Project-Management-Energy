@@ -9331,7 +9331,7 @@ The rest of the checklist ran as in §7: `npm ci` exit 0; `check:power` 96 regis
 
 ## D179 — Milestones and General Data saves also mark the cached Generators reads stale, so the Generators page unlocks at once (8 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
 
-**Status:** implemented in the working tree (uncommitted), NOT product-approved, NOT run on DEV or QA. Bug CA-52 in `01-BUGS-FOUND.md` (RCA and evidence); file 13. Azure bug 15497.
+**Status:** committed `e05f2ca`, deployed to DEV (8 Dec 2026), NOT product-approved, not timed in QA. Bug CA-52 in `01-BUGS-FOUND.md` (RCA and evidence); file 13. Azure bug 15497.
 **Requested by:** the product owner (8 Dec 2026), after the analysis of Azure bug 15497.
 
 1. `milestoneReloadKeys(projectId)` (new, `milestones/hooks.ts`; `useMilestoneWrites` uses it) and `generalDataReloadKeys` (`general-data/reload.ts`) each gain `qk.generatorsAll(id)`.
@@ -9344,7 +9344,7 @@ The rest of the checklist ran as in §7: `npm ci` exit 0; `check:power` 96 regis
 
 ## D180 — Add Costs from Table: a cost under an Account (or under a sub-account the sheet does not hold) has only its own error line (8 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
 
-**Status:** implemented in the working tree (uncommitted), NOT product-approved, NOT run on DEV. Improvement CA-53 in `01-BUGS-FOUND.md`; file 13. Azure PBI 15445 ("Improvement error validation messages for 'Add cost from table'", QA "Not done" on 7 Dec 2026).
+**Status:** committed `1d89def`, deployed to DEV (8 Dec 2026), NOT product-approved. A headed Playwright run on DEV passed 8 of 8 checks on one project and 18 of 18 on two Acquired and one Owned project (8 Dec 2026). Bug CA-53 in `01-BUGS-FOUND.md`; file 13. Azure PBI 15445.
 **Requested by:** QA / the product owner via PBI 15445: "If cost is added under an Account this should be the only error message. The other two do not make sense to keep."
 
 1. **Canvas:** `tmr__CheckChanges_Add_Costs_To_Dataverse.OnTimerEnd` (`Add Costs from Table.pa.yaml` line 30) unions `locDuplicateSubaccounts, locDuplication, locMissingValues, locNonExistingSubaccounts, locStandardDisallowed, locNoCostAllocatedContracts` into `colValidationErrors` with no filter, so a cost typed under an Account (`IsBlank(SubAccountID)`) also got "Please fill out the missing cost information." and "Each cost item must be assigned a cost.": three lines for one wrong row. The code app reproduced this (with the CA-38 / CA-47 wording for the second line).
@@ -9625,7 +9625,7 @@ Question for the product owner: should the Cost Description line also say which 
 
 ## D177 — Edit Cost, Add/Edit Cost panel: the "Recalculate Allocated Cost" button is removed; Save rounds an Individual / Absolute month itself (8 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
 
-**Status:** implemented in the working tree (uncommitted), NOT product-approved, NOT run on DEV. Bug/improvement CA-49 in `01-BUGS-FOUND.md` and file 13.
+**Status:** committed `7998f1c`, deployed to DEV (8 Dec 2026), NOT product-approved. Bug CA-49 in `01-BUGS-FOUND.md` and file 13.
 **Requested by:** the product owner (8 Dec 2026), after an impact analysis; approved the recommendation "remove the button AND move the rounding into Save".
 
 1. The button `btn_Right_Panel_Add_Contract_Calculate_Allocated_Cost` (Individual distribution only) is removed from the DEVEX CAPEX side panel, not hidden: `recalculateVisible`, `recalculateEnabled`, `recalculatedPayments`, `RECALCULATE_ALLOCATED_COST`, `PanelExtraButton` and the `extra` slot of `PanelButtons` are deleted.
@@ -9637,7 +9637,7 @@ Question for the product owner: should the Cost Description line also say which 
 
 ## D178 — Cluster Check List, stage bar: a cluster skipped by a later start cluster is muted only while Draft is not Completed (8 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
 
-**Status:** implemented in the working tree (uncommitted), NOT product-approved, NOT run on DEV. Bug CA-50 in `01-BUGS-FOUND.md`; file 13.
+**Status:** committed `7998f1c`, deployed to DEV (8 Dec 2026), NOT product-approved. Bug CA-50 in `01-BUGS-FOUND.md`; file 13.
 **Requested by:** the product owner (8 Dec 2026), with two screenshots of an Acquired project that starts at Cluster 3.
 
 1. **Defect:** after the project moved from Draft to its start cluster, Cluster 1 and Cluster 2 (auto-completed, so green) stayed faded, because the stage card was drawn at 55 % opacity for every cluster flagged `isSkippedDisplayOnly`. Draft, completed the same way, was full green.
@@ -9645,3 +9645,15 @@ Question for the product owner: should the Cost Description line also say which 
 3. **Canvas:** it computes `IsSkippedDisplayOnly` but no control reads it, so it never mutes. The fade came from the reference build, not from the canvas; before the move (Draft in progress) the faded look is kept as before.
 4. **Scope (checked):** the flag is set only for a cluster number between 1 and the start cluster minus 1 (`buildDisplaySequence`), so it exists only when the start cluster is 2 or later. A project that starts at Greenfield or Cluster 1 (an Owned project) never has a skipped step, so nothing changes for it; Draft, the start cluster and every later cluster are never muted. Tests UT-CHKLST-012b, UT-CHKLST-012c.
 5. Not changed: the stage states, the auto-skip back-fill and its comment, gates, tasks, notes, and every write.
+
+## D181 — Generators saves also mark the cached Production project read stale, so the Production page unlocks at once (8 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
+
+**Status:** committed and deployed to DEV (8 Dec 2026, with this entry), NOT product-approved, not timed in QA. Bug CA-54 in `01-BUGS-FOUND.md` (RCA); file 13. Azure bug 15497 (second half). Sibling of D179. A read-only walk on DEV (Milestones, Generators, Production; 2 Acquired + 2 Owned projects, 48 of 48 checks) showed correct lock banners and sub-second screens; the DEV build before this change cannot show the fix itself.
+
+1. `useGeneratorWrites`' default refresh list and `familyKeys(projectId, "project")` (so every targeted kind, `reload.ts`) gain `qk.production(id, "project")`; `staleOnlyKeys` lists it too, so with `trimReload` it is only marked stale, never fetched while Production is closed. The trace line names it ("Production project").
+2. Effect: a Production read made less than 30 s before the Generators save can no longer show the pre-save Total Capacity.
+3. **Not a divergence from the canvas** (the canvas reads the project on every visit, `OnVisible`). No write, string or privilege changes.
+4. Tests: UT-PRODLOCK-001..005 (`generators/productionUnlockAfterSave.test.tsx`); ten existing Generators tests that pin the key lists were updated for the extra key.
+5. Not verified: timing in the real app. The other parts of the Generators → Production wait (the save plus background reload, Production's Fabric reads) are untouched.
+
+Note (8 Dec 2026): CA-51 (`7930a2d`, Production PV panel spacing, Azure bug 15418) was also deployed to DEV on 8 Dec 2026; the DEV pushes of `7930a2d`, `e05f2ca` and `1d89def` are recorded in the statuses above.

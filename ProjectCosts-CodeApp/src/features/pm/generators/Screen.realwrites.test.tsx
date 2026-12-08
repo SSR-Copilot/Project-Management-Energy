@@ -128,7 +128,7 @@ describe("a failed delete, with the real write hook", () => {
     // D141 (`GENERATORS_PERF.targetedReload`, on by default): a BESS delete reloads the project roll-up and the BESS list only
     // (before: `qk.generatorsAll` + the three project copies; with the switch off that list is back, UT-GENPERF-029).
     await waitFor(() => expect(spy.mock.calls.map((c) => (c[0] as { queryKey: unknown }).queryKey)).toEqual([
-      qk.generators(PROJECT_ID, "project"), qk.project(PROJECT_ID), qk.milestoneProject(PROJECT_ID), qk.generalDataProject(PROJECT_ID),
+      qk.generators(PROJECT_ID, "project"), qk.project(PROJECT_ID), qk.milestoneProject(PROJECT_ID), qk.generalDataProject(PROJECT_ID), qk.production(PROJECT_ID, "project"),
       qk.generators(PROJECT_ID, "storage"),
     ]));
     // The screen is still usable: the delete is offered again.

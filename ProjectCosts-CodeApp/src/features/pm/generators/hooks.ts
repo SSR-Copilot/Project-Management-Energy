@@ -340,7 +340,7 @@ export function useGeneratorWrites(projectId: string | undefined) {
   // D144 (`trimReload`): a save only marks the session project stale; the screen that owns the writes refetches it once on leaving.
   useRefreshSessionProjectOnLeave(generatorsPerf().trimReload ? projectId : undefined);
   return usePlanWrite({
-    invalidate: [qk.generatorsAll(id), qk.project(id), qk.milestoneProject(id), qk.generalDataProject(id)],
+    invalidate: [qk.generatorsAll(id), qk.project(id), qk.milestoneProject(id), qk.generalDataProject(id), qk.production(id, "project")],
     action: "change this project's generators",
     refresh: "background",
   });

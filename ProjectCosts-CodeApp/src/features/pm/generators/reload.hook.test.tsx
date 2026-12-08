@@ -73,7 +73,7 @@ describe("a save with a reload kind", () => {
     const { result, spy } = writesHook();
     await act(async () => { await result.current.run(withReload({ progress: "go", plan: plan("one") }, PROJECT, "saveSimple:storage")); });
     expect(invalidatedKeys(spy)).toEqual([
-      qk.generatorsAll(PROJECT), qk.project(PROJECT), qk.milestoneProject(PROJECT), qk.generalDataProject(PROJECT),
+      qk.generatorsAll(PROJECT), qk.project(PROJECT), qk.milestoneProject(PROJECT), qk.generalDataProject(PROJECT), qk.production(PROJECT, "project"),
     ]);
   });
 });

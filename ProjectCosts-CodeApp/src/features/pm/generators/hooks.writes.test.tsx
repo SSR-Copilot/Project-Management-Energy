@@ -51,7 +51,7 @@ beforeEach(() => {
 });
 
 describe("useGeneratorWrites", () => {
-  const KEYS = [qk.generatorsAll(PROJECT), qk.project(PROJECT), qk.milestoneProject(PROJECT), qk.generalDataProject(PROJECT)];
+  const KEYS = [qk.generatorsAll(PROJECT), qk.project(PROJECT), qk.milestoneProject(PROJECT), qk.generalDataProject(PROJECT), qk.production(PROJECT, "project")];
 
   it("UT-GENHOOK-001 a write that lands refreshes the screen, the session header and the other screens' copies of the project", async () => {
     h.queue = [done];
@@ -83,7 +83,7 @@ describe("useGeneratorWrites", () => {
     h.queue = [() => { throw new PlanError(0, 1, "x", Object.assign(new Error("Forbidden"), { status: 403 })); }];
     await act(async () => { await result.current.run({ progress: "go", plan: plan("again") }); });
     expect(result.current.error).toBeTruthy();
-    expect(spy).toHaveBeenCalledTimes(8);
+    expect(spy).toHaveBeenCalledTimes(10);
   });
 
   it("UT-GENHOOK-004 the hook's writes run in the background: `refreshing` is the Screen's signal to hold its actions back", async () => {

@@ -79,7 +79,7 @@ describe("TYPE_SET_KINDS: which saves mark the turbines stale only", () => {
     expect(off.staleOnly).toBeUndefined();
     // The key list itself is the same either way: only the way the turbines key is reloaded changes.
     expect(withReload({ progress: "x", plan: plan() }, PROJECT, "addWtgType").invalidate).toEqual(reloadKeys(PROJECT, "addWtgType"));
-    expect(staleOnlyKeys(PROJECT, "addWtgType")).toHaveLength(3);
+    expect(staleOnlyKeys(PROJECT, "addWtgType")).toHaveLength(4);
   });
 });
 

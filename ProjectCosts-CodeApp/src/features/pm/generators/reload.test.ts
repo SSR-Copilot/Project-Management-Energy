@@ -86,7 +86,7 @@ describe("targeted reloads — which queries a save refreshes", () => {
 
   it("UT-GENPERF-006 a BESS save refreshes the project roll-up (four keys) and the storage list, nothing else", () => {
     expect(keyText(reloadKeys(PID, "saveSimple:storage", ON))).toEqual(keyText([
-      qk.generators(PID, "project"), qk.project(PID), qk.milestoneProject(PID), qk.generalDataProject(PID),
+      qk.generators(PID, "project"), qk.project(PID), qk.milestoneProject(PID), qk.generalDataProject(PID), qk.production(PID, "project"),
       qk.generators(PID, "storage"),
     ]));
   });
@@ -147,8 +147,8 @@ describe("targeted reloads — which queries a save refreshes", () => {
     expect(own).toHaveBeenCalledTimes(2);
     expect(logged.lines).toEqual([
       // D144 (trimReload, default ON): the line also names the project copies that are only marked stale.
-      "Generators reload after saveSimple:hydrogen: 2 of 11 query groups (project, hydrogen); marked stale, not fetched: session project, Milestones project, General Data project",
-      "Generators reload after saveSimple:hydrogen (failed): 2 of 11 query groups (project, hydrogen); marked stale, not fetched: session project, Milestones project, General Data project",
+      "Generators reload after saveSimple:hydrogen: 2 of 11 query groups (project, hydrogen); marked stale, not fetched: session project, Milestones project, General Data project, Production project",
+      "Generators reload after saveSimple:hydrogen (failed): 2 of 11 query groups (project, hydrogen); marked stale, not fetched: session project, Milestones project, General Data project, Production project",
     ]);
   });
 

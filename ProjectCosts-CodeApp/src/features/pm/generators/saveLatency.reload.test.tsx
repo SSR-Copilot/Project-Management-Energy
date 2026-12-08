@@ -39,7 +39,7 @@ describe("trimReload: which keys are only marked stale", () => {
   it("UT-GENLAT-080 every mapped kind marks the session, Milestones and General Data copies stale; the screen's own project read is NOT among them", () => {
     for (const kind of KINDS) {
       const stale = staleOnlyKeys(PROJECT, kind);
-      expect(stale, kind).toEqual([qk.project(PROJECT), qk.milestoneProject(PROJECT), qk.generalDataProject(PROJECT)]);
+      expect(stale, kind).toEqual([qk.project(PROJECT), qk.milestoneProject(PROJECT), qk.generalDataProject(PROJECT), qk.production(PROJECT, "project")]);
       expect(stale).not.toContainEqual(qk.generators(PROJECT, "project"));
       // Each stale key is also in the kind's invalidate list: it is marked, not skipped.
       const all = reloadKeys(PROJECT, kind)!.map((k) => JSON.stringify(k));

@@ -229,7 +229,7 @@ describe("the split load gate (D141)", () => {
     await waitFor(() => expect(state.run).toHaveBeenCalledTimes(1));
     const job = (state.run.mock.calls[0] as unknown as [{ invalidate?: unknown[]; reload?: unknown }])[0];
     expect(job.reload).toBeUndefined();
-    expect(job.invalidate).toHaveLength(6);
+    expect(job.invalidate).toHaveLength(7);
     expect(JSON.stringify(job.invalidate)).toContain('"turbines"');
     expect(JSON.stringify(job.invalidate)).not.toContain('"pv"');
   });

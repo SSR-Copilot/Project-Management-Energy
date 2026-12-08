@@ -45,7 +45,7 @@ export const FAMILY_ORDER: readonly QueryFamily[] = [
 export function familyKeys(projectId: string, family: QueryFamily): readonly QueryKey[] {
   switch (family) {
     case "project":
-      return [qk.generators(projectId, "project"), qk.project(projectId), qk.milestoneProject(projectId), qk.generalDataProject(projectId)];
+      return [qk.generators(projectId, "project"), qk.project(projectId), qk.milestoneProject(projectId), qk.generalDataProject(projectId), qk.production(projectId, "project")];
     case "allWtgCosts": return [qk.generators(projectId, "allWtgCosts")];
     default: return [qk.generators(projectId, family)];
   }
@@ -195,7 +195,7 @@ export function staleOnlyKeys(
   if (!flags.trimReload || !flags.targetedReload || !projectId) return [];
   const families = familiesFor(kind);
   if (!families || !families.includes("project")) return [];
-  return [qk.project(projectId), qk.milestoneProject(projectId), qk.generalDataProject(projectId)];
+  return [qk.project(projectId), qk.milestoneProject(projectId), qk.generalDataProject(projectId), qk.production(projectId, "project")];
 }
 
 /**
@@ -220,7 +220,7 @@ export function turbinesStaleOnlyKeys(
 }
 
 /** What the trace line names for `staleOnlyKeys`, in the same order. */
-const STALE_ONLY_NAMES = "session project, Milestones project, General Data project";
+const STALE_ONLY_NAMES = "session project, Milestones project, General Data project, Production project";
 
 /**
  * `job` with the reload of `kind` (a no-op while `targetedReload` is off or the kind is `"full"`). The reload is traced
