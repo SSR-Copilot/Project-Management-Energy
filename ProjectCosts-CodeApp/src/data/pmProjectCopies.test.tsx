@@ -31,7 +31,6 @@ import { revenueProjectQueryOptions } from "@/features/pm/revenues/queries";
 import { useGeneralDataWrites } from "@/features/pm/general-data/hooks";
 import { useMilestoneWrites } from "@/features/pm/milestones/hooks";
 import { useGeneratorWrites } from "@/features/pm/generators/hooks";
-import { useProductionWrites } from "@/features/pm/production/hooks";
 import { useChecklistWrites } from "@/features/pm/checklist/hooks";
 
 const PID = "11111111-1111-1111-1111-111111111111";

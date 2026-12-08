@@ -1448,6 +1448,7 @@ export default function ProjectRevenuesScreen() {
                     return negMode === "edit" && formNeg && !form.negativePriceManualOverride ? (
                       // A wrapper, so hovering the caption shows it too (Switch's own props go to its input).
                       <Tooltip content={SCREEN_LABEL.negativePriceSyncOff} relationship="description" positioning="above-start" withArrow>
+                        {/* canvas-identity-ignore: a tooltip wrapper around the canvas toggle; the canvas has no control of this name, the id is kept because tests and Tosca modules key on it */}
                         <span style={{ display: "inline-flex" }} data-testid="tgl_ProjectRevenues_ConsiderNegativePrices_TooltipTarget">
                           {toggle}
                         </span>

@@ -581,6 +581,7 @@ const ChecklistTaskTable = memo(function ChecklistTaskTable({
                     <span className={s.rowActions}>
                       {personaTip && ra.icon ? (
                         <Tooltip content={<span className={s.preLine}>{lines(personaTip)}</span>} relationship="description" withArrow>
+                          {/* canvas-identity-ignore: a span wrapper that carries the canvas icon's name, so the hover Tooltip anchors on it and existing test ids keep working */}
                           <span className={s.approvalSlot} data-testid="ico_Checklist_DisplayProject_Body_Content_ListRow_ApprovalMode">
                             {ra.icon === "Mail" ? <MailRegular className={s.approvalIcon} aria-hidden /> : null}
                             {ra.icon === "People" ? <PeopleRegular className={s.approvalIcon} aria-hidden /> : null}
