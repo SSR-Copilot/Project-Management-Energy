@@ -26,7 +26,7 @@
  * the screen says so.
  */
 import { useCallback } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { ES, ES_ADMIN, ES_PLANT } from "@/data/dataverseNames";
 import { qk } from "@/data/keys";
 import type { ScreenData } from "@/data/notConnected";
@@ -280,13 +280,23 @@ export function useRevenueSeedInputsLoader(project: MilestoneProject | null | un
  * Runs the save and refreshes the project here, General Data's copy of it, the session's project
  * header (`gblProjectHeaderData`) and the recalculation notice.
  */
-export function useMilestoneWrites(projectId: string | undefined) {
+/**
+ * What a Milestones save refreshes. `qk.generatorsAll` is in it on purpose (Azure bug 15497, CA-52): the Generators screen is warmed
+ * into the cache a moment after any Project Management screen opens (`app/generatorsWarmup.ts`), with the project as it was BEFORE this
+ * save, and the 30 s `staleTime` kept that copy "fresh", so Generators stayed locked (blank End Date) for up to 30 s after the save.
+ * Invalidating marks the cached Generators reads stale; only a mounted Generators screen re-reads, a closed one costs no request.
+ */
+export const milestoneReloadKeys = (projectId: string | undefined): readonly QueryKey[] => {
   const id = projectId ?? "";
+  return [
+    qk.milestoneProject(id), qk.generalDataProject(id), qk.project(id),
+    qk.milestoneRecalculationRunning(id), qk.projectRevenueCount(id), qk.revenuesAll(id), qk.generatorsAll(id),
+  ];
+};
+
+export function useMilestoneWrites(projectId: string | undefined) {
   return usePlanWrite({
-    invalidate: [
-      qk.milestoneProject(id), qk.generalDataProject(id), qk.project(id),
-      qk.milestoneRecalculationRunning(id), qk.projectRevenueCount(id), qk.revenuesAll(id),
-    ],
+    invalidate: milestoneReloadKeys(projectId),
     action: "change this project's milestones",
     errorText: projectSaveErrorText,
   });

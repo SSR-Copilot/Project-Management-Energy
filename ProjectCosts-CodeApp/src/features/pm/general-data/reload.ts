@@ -14,5 +14,8 @@ import { qk } from "@/data/keys";
 
 export function generalDataReloadKeys(projectId: string | undefined): readonly QueryKey[] {
   const id = projectId ?? "";
-  return [qk.generalDataProject(id), qk.shareholders(id), qk.stateTrackings(id), qk.project(id)];
+  // `qk.generatorsAll`: the Generators screen is warmed into the cache with the project as it was before this save and its 30 s
+  // `staleTime` kept it "fresh", so the page lock (Project ID / End Date) stayed on after the save (Azure bug 15497, CA-52). Marking
+  // it stale re-reads it only if Generators is open; a closed screen costs no request.
+  return [qk.generalDataProject(id), qk.shareholders(id), qk.stateTrackings(id), qk.project(id), qk.generatorsAll(id)];
 }

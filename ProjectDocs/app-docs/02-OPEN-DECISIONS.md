@@ -9329,6 +9329,19 @@ The rest of the checklist ran as in §7: `npm ci` exit 0; `check:power` 96 regis
 **WAIVED, as in sections 18 to 28: the canvas-identity gate** (the two findings of `3a829a1`). Full test run: 8,491 passed, 2 failed (those two); build green; `check:power` 96 registered, 0 problems; typecheck, lint and control-label gate clean; `knip@5` 41 unused files and 2 unlisted dependencies; the pac profile (`ServiceAccount_DEV`) and `pac org who` name VSBCloud_Dev. The E2E parity suite was offered and not taken. **WAIVED: step 5, the local smoke test** (it needs a signed-in browser); the check on DEV is by a person: the Devex Capex Add/Edit Cost panel footer (Save and Cancel only; an Individual / Absolute month saves rounded), and an Acquired project's stage bar after the move out of Draft (Cluster 1 and 2 full Completed green like Draft; an Owned project unchanged).
 - **Rollback, if a check fails:** push `ba83f22` the same way (DEV's previous build).
 
+## D179 — Milestones and General Data saves also mark the cached Generators reads stale, so the Generators page unlocks at once (8 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
+
+**Status:** implemented in the working tree (uncommitted), NOT product-approved, NOT run on DEV or QA. Bug CA-52 in `01-BUGS-FOUND.md` (RCA and evidence); file 13. Azure bug 15497.
+**Requested by:** the product owner (8 Dec 2026), after the analysis of Azure bug 15497.
+
+1. `milestoneReloadKeys(projectId)` (new, `milestones/hooks.ts`; `useMilestoneWrites` uses it) and `generalDataReloadKeys` (`general-data/reload.ts`) each gain `qk.generatorsAll(id)`.
+2. Effect: `invalidateQueries` marks every cached Generators read of the project stale. Only a MOUNTED Generators screen re-reads at once (the awaited reload covers active queries only), so a closed Generators screen costs no request; the next time it opens it reads fresh instead of reusing the pre-save copy the warm-up put in the cache.
+3. **Not a divergence from the canvas:** the canvas reads the project on every visit (`OnVisible`). This restores that result for the page lock after a save. No write, no canvas string and no privilege changes.
+4. Kept: the warm-up (D141) and the 30 s `staleTime`; nothing else about performance changes.
+5. Tests: UT-GENLOCK-001..005 (`generators/lockAfterSave.test.tsx`: the old list leaves the page locked, both new lists unlock it, a closed screen costs no request, both lists carry the key); UT-GDATA-OPT-101 and 102 updated for the fifth key.
+6. Not done (decision for the product owner): the same stale-copy exposure exists, with lower likelihood, for the Check List, Team, Planning and Grid Operator project reads that `app/pmScreenPrefetch.ts` fills at a deep-link boot. They are not touched here.
+7. Not verified: the timing in the real QA app. The fit with the report (5 to 22 s, Acquired projects every time, own development rarely, Check List unaffected) comes from the cache design, not from a measurement there.
+
 ## D165 — Dataverse and network performance programme: one retry layer, integrity guards and request savings, all behind switches (25 Nov 2026; number PROVISIONAL, may be renumbered at merge)
 
 **Status:** implemented on branch `feature/dataverse-network-performance-optimization` (worktree `Project-Management-Energy-WorkDev1-DataverseOptimization`, from `origin/RounakDev1` at `30afece`), committed locally (`6952b4d`, `3da4143`, `755fe7a` and a documentation commit), NOT pushed. NOT product-approved. NOT run on DEV, and no runtime request or latency baseline exists yet (every request count below is estimated from code or asserted in a unit test). `npm run verify`: exit 0 on an idle machine (25 Nov 2026): 96 data sources registered, 0 problems; typecheck, lint, control-label and canvas-identity gates, 491 test files and 8,273 tests pass (15 skipped, 3 todo), build OK.

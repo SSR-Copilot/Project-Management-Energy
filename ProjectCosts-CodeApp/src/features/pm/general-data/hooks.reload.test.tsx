@@ -35,13 +35,13 @@ function setup() {
 afterEach(cleanup);
 
 describe("General Data reload keys (OPT-13)", () => {
-  it("UT-GDATA-OPT-101 the list is the four keys the hook always reloaded", () => {
+  it("UT-GDATA-OPT-101 the list is the four keys the hook always reloaded plus the Generators screen (bug 15497, CA-52)", () => {
     expect(generalDataReloadKeys(PID).map((k) => JSON.stringify(k))).toEqual(
-      [qk.generalDataProject(PID), qk.shareholders(PID), qk.stateTrackings(PID), qk.project(PID)].map((k) => JSON.stringify(k)),
+      [qk.generalDataProject(PID), qk.shareholders(PID), qk.stateTrackings(PID), qk.project(PID), qk.generatorsAll(PID)].map((k) => JSON.stringify(k)),
     );
   });
 
-  it("UT-GDATA-OPT-102 a job that is staleOnly on every key refetches nothing; a normal job refetches all four", async () => {
+  it("UT-GDATA-OPT-102 a job that is staleOnly on every key refetches nothing; a normal job refetches all five", async () => {
     const { qc, fetches, keys, wrapper } = setup();
     const { result } = renderHook(() => {
       for (const queryKey of keys) {
@@ -50,13 +50,13 @@ describe("General Data reload keys (OPT-13)", () => {
       }
       return useGeneralDataWrites(PID);
     }, { wrapper });
-    await waitFor(() => expect(fetches).toHaveLength(4));
+    await waitFor(() => expect(fetches).toHaveLength(5));
     fetches.length = 0;
     await act(async () => { await result.current.run({ progress: "", plan, invalidate: keys, staleOnly: keys }); });
     expect(fetches).toEqual([]);
     for (const queryKey of keys) expect(qc.getQueryState(queryKey)!.isInvalidated).toBe(true);
     await act(async () => { await result.current.run({ progress: "", plan }); });
-    expect(fetches).toHaveLength(4);
+    expect(fetches).toHaveLength(5);
   });
 
   it("UT-GDATA-OPT-103 reloadAll (a failed first job) invalidates all four keys for real", async () => {
