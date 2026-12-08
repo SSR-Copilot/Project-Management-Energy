@@ -1738,6 +1738,12 @@ The effect depends on where the user clicked last, which is why it looks like "u
 **Root cause.** `ProjectStates.tsx` fades a card (`opacity: 0.55`) whenever its step has `skipped`, and `Screen.tsx` set `skipped` from `isSkippedDisplayOnly` alone. That flag depends only on the start cluster, so it never turns off. The canvas never reads that flag for the look; the fade is an addition of the reference build.
 **Fixed (8 Dec 2026), D178.** `skippedStepIsMuted` (`checklist/rules.ts`): faded only while Draft is not Completed. After the move Cluster 1 and 2 are full Completed green like Draft. Not affected: projects that start at Greenfield or Cluster 1 (Owned) have no skipped step at all; Draft, the start cluster and later clusters are never faded. Tests UT-CHKLST-012b, UT-CHKLST-012c.
 
+### CA-51 · Production, Add/Edit Production PV panel: the space between Description and Irradiation is still tighter than the canvas (Azure bug 15418, reported 27 Nov 2026, "Not done" 7 Dec 2026, fixed 8 Dec 2026, uncommitted)
+
+**Reported.** "Spacing between Description and Irradiation [kWh/kWp]. Please increase it in project app." Two screenshots (code app and canvas) differ in one place: the gap from the "Input Gross Yield" radio to the Irradiation caption, about 33 px against 51 px.
+**Earlier fix.** `500eff6` (30 Nov 2026) added 16 px above the Irradiation row. QA wrote "Not done" on 7 Dec.
+**Measured (8 Dec 2026).** The open panel was rendered in Chromium (real components and CSS from a jsdom dump) and compared with the canvas. The canvas stacks the containers Description 70, gap 2, Allocation 95, gap 2, so the Description caption is 169 px above the Irradiation caption. The code app had 165: still 4 px short (3 above the two radios, 1 below them).
+**Fixed (8 Dec 2026).** `features/pm/production/Screen.tsx`: the Irradiation row's top margin 16 -> 17 px (`s.info`), and a 3 px top margin around the PV allocation radios (`s.allocationRadios`). Measured after: 169 px caption to caption, 51 px radio to Irradiation caption, as the canvas. The WTG panel is unchanged. Not seen in the deployed app yet.
 ---
 
 ## Verification notes

@@ -282,9 +282,14 @@ const useStyles = makeStyles({
    * 70-high container — level with the caption row, not beside the box (25 down). The canvas (i)
    * circle is ~20 px across; Fluent's `InfoRegular` draws its circle at 16/20 of the glyph, so 24 px.
    */
-  // 16 px more above Irradiation than the column gap: the canvas leaves ~51 px from "Input Gross Yield"
-  // to the Irradiation caption, the code app had ~34 (PV panel pair, 30 Nov 2026).
-  info: { display: "flex", alignItems: "flex-start", gap: "10px", marginTop: "16px" },
+  // 17 px more above Irradiation than the column gap: the canvas leaves ~51 px from "Input Gross Yield"
+  // to the Irradiation caption, the code app had ~34 (PV panel pair, 30 Nov 2026; 16 px then, 17 px since
+  // Azure bug 15418, 8 Dec 2026, measured in Chromium against the canvas screenshot).
+  info: { display: "flex", alignItems: "flex-start", gap: "10px", marginTop: "17px" },
+  // Azure bug 15418 (8 Dec 2026): the canvas stacks Description (70) + gap 2 + Allocation (95) + gap 2 before the
+  // Irradiation container, so the Description caption sits 169 px above the Irradiation caption; the code app
+  // had 165. 3 px of that go above the "Input Irradiation / Input Gross Yield" radios, 1 px (the line above) below.
+  allocationRadios: { marginTop: "3px" },
   // As wide as every other box (`calc(50% + 30px)` of the column), the input filling it — it was ~10 px
   // narrower, so the ⓘ sat left of the canvas one (PV panel pair, 30 Nov 2026).
   infoField: { flex: "0 1 calc(50% + 30px)", minWidth: 0, "& .fui-Field .fui-Input": { width: "100%" } },
@@ -703,9 +708,11 @@ export default function ProductionScreen() {
               </>
             ) : (
               <>
-                <Choices label="" name="rad_ProductionDataPV_Allocation" value={form.allocationInput}
-                  options={ALLOCATION_INPUT_OPTIONS} disabled={modes.modesLocked}
-                  onChange={(v) => setForm((prev) => changeAllocationMode(prev, v as AllocationInputMode, lang))} />
+                <div className={s.allocationRadios}>
+                  <Choices label="" name="rad_ProductionDataPV_Allocation" value={form.allocationInput}
+                    options={ALLOCATION_INPUT_OPTIONS} disabled={modes.modesLocked}
+                    onChange={(v) => setForm((prev) => changeAllocationMode(prev, v as AllocationInputMode, lang))} />
+                </div>
                 <div className={s.info}>
                   <div className={s.infoField}>
                     <NumericField label={UI.panel.irradiation} value={view.irradiation} required={modes.irradiationRequired}
