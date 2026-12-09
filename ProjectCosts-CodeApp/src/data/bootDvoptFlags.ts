@@ -27,6 +27,10 @@
  *  - `GENERATORS_WARMUP_LAZY` (PA-11 / PB-09, default OFF = today's behaviour): the 10-13 Generators reads that start 1.5 s
  *    after any Project Management screen opens start only after the user shows intent (hover or focus on the Generators entry
  *    of the navigation) or after a longer idle delay (`GENERATORS_WARMUP_IDLE_MS`). The owner decides after a measured capture.
+ *  - `GENERATORS_WARMUP_SKIP_NEW` (D187, default ON): the warm-up does not start those reads for a project this page load has just
+ *    created (`data/freshProjects.ts`). It has no generator data yet, so eight of the ten reads answer with nothing, and the
+ *    184-row PV module catalogue is read for a screen the person may never open. The chunk is still loaded, and the Generators
+ *    screen reads for itself when it opens. OFF: the warm-up reads for a new project too, as before.
  */
 export const BOOT_PREFETCH_SCREEN_READS = true;
 export const COUNTRIES_ONE_KEY = true;
@@ -35,6 +39,7 @@ export const ENV_VARS_TOGETHER = false; // integration: off until a DEV check of
 export const PM_PROJECT_ROW_SHARED = true;
 export const PLANNING_CREATE_ONCE = true;
 export const GENERATORS_WARMUP_LAZY = false;
+export const GENERATORS_WARMUP_SKIP_NEW = true;
 
 export interface BootDvoptFlags {
   prefetchScreenReads: boolean;
@@ -44,6 +49,7 @@ export interface BootDvoptFlags {
   pmProjectRowShared: boolean;
   planningCreateOnce: boolean;
   generatorsWarmupLazy: boolean;
+  generatorsWarmupSkipNew: boolean;
 }
 
 const DEFAULTS: BootDvoptFlags = {
@@ -54,6 +60,7 @@ const DEFAULTS: BootDvoptFlags = {
   pmProjectRowShared: PM_PROJECT_ROW_SHARED,
   planningCreateOnce: PLANNING_CREATE_ONCE,
   generatorsWarmupLazy: GENERATORS_WARMUP_LAZY,
+  generatorsWarmupSkipNew: GENERATORS_WARMUP_SKIP_NEW,
 };
 
 let current: BootDvoptFlags = { ...DEFAULTS };

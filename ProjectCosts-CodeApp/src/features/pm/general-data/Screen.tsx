@@ -31,6 +31,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { refusePlan } from "@/data/writePlan";
+import { markFreshProject } from "@/data/freshProjects";
 import {
   Button, Combobox, Field, Option, Table, TableBody, TableCell, TableHeader,
   TableHeaderCell, TableRow, Text, Tooltip, makeStyles, mergeClasses, tokens,
@@ -539,6 +540,8 @@ export default function GeneralDataScreen() {
     });
     const newId = created?.[0];
     if (!newId) return;
+    // D187: the Generators warm-up leaves this project's (empty) generator reads to the screen itself.
+    markFreshProject(newId);
     const formAtSave = live, entitiesAtSave = entities, shareholdersDirtyAtSave = shareholdersDirty;
     await writes.run({
       progress: MSG.savingProject, errorText: projectSaveErrorText,

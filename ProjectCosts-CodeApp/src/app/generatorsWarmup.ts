@@ -13,7 +13,9 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { bootDvopt } from "@/data/bootDvoptFlags";
+import { isFreshProject } from "@/data/freshProjects";
 import { generatorsPerf } from "@/data/generatorsPerfFlags";
+import { logAction } from "@/platform/requestLog";
 import { trace } from "@/platform/telemetry";
 import { loadGeneratorsScreen } from "./screenLoaders";
 
@@ -33,6 +35,14 @@ export function shouldWarmGenerators(input: {
   projectId: string | undefined; pathname: string; prefetch: boolean; alreadyWarmed: boolean;
 }): boolean {
   return input.prefetch && Boolean(input.projectId) && input.pathname !== GENERATORS_PATH && !input.alreadyWarmed;
+}
+
+/**
+ * Pure (D187, `GENERATORS_WARMUP_SKIP_NEW`): should the warm-up start the screen's DATA reads? Not for a project this page load has
+ * just created (it has no generator data yet), unless the switch is off. The chunk is loaded either way.
+ */
+export function shouldPrefetchGeneratorReads(input: { fresh: boolean; skipNew: boolean }): boolean {
+  return !(input.fresh && input.skipNew);
 }
 
 /** For tests: forget which projects were warmed. */
@@ -80,6 +90,10 @@ export function useGeneratorsWarmup(projectId: string | undefined, pathname: str
       warmed.add(projectId);
       // A chunk that cannot be fetched is the router's problem when it needs it.
       loadGeneratorsScreen().catch(() => undefined);
+      if (!shouldPrefetchGeneratorReads({ fresh: isFreshProject(projectId), skipNew: bootDvopt().generatorsWarmupSkipNew })) {
+        logAction("Generators prefetch skipped: the project was created in this session, so it has no generator data yet");
+        return;
+      }
       import("@/features/pm/generators/queries")
         .then((q) => q.prefetchGenerators(qc, projectId))
         .catch((error: unknown) => trace("warning", "generators prefetch failed", { error }));

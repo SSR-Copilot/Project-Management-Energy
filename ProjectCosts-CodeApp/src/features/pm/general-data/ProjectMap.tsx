@@ -16,8 +16,10 @@
  *
  * DIVERGENCE (Azure Maps integration, 6 Nov 2026): the canvas `DefaultLatitude/Longitude` is the DEVICE location, so a
  * project far from the user opened with its pin off-screen. Here the view opens on the pin, and a position typed into
- * Latitude / Longitude that falls outside the view eases the camera to it (zoom kept) once typing pauses. A map click
- * never moves the view: the clicked point is already visible. Recorded in file 13.
+ * Latitude / Longitude that falls outside the view moves the camera to it (zoom kept) once typing pauses: an ease for a
+ * near position, a jump for a far one (D187, `GD_MAP_FAR_JUMP`: an ease across a long distance asked for the tiles of
+ * every position it passed and cancelled them). A map click never moves the view: the clicked point is already
+ * visible. Recorded in file 13.
  */
 import { useEffect, useRef, useState } from "react";
 import * as atlas from "azure-maps-control";
@@ -28,7 +30,8 @@ import {
 } from "@/platform/azureMapsToken";
 import { logError } from "@/platform/requestLog";
 import { palette } from "@/theme/tokens";
-import { MAP_MESSAGES } from "./rules";
+import { gdMapFarJump } from "./gdPerfFlags";
+import { MAP_MESSAGES, mapCameraMove } from "./rules";
 
 /** `DefaultZoomLevel: =12` */
 export const ZOOM = 12;
@@ -152,7 +155,17 @@ export default function ProjectMap(props: ProjectMapProps) {
       const position: atlas.data.Position = [props.pin.lng, props.pin.lat];
       const bounds = map.getCamera().bounds;
       if (bounds && atlas.data.BoundingBox.containsPosition(bounds, position)) return;
-      map.setCamera({ center: position, type: "ease", duration: 600 });
+      // D187: a near pin eases; a far one jumps, so the map asks for the tiles of its final view only (`mapCameraMove`).
+      const move = bounds
+        ? mapCameraMove(
+          {
+            west: atlas.data.BoundingBox.getWest(bounds), south: atlas.data.BoundingBox.getSouth(bounds),
+            east: atlas.data.BoundingBox.getEast(bounds), north: atlas.data.BoundingBox.getNorth(bounds),
+          },
+          props.pin, gdMapFarJump(),
+        )
+        : "ease";
+      map.setCamera(move === "ease" ? { center: position, type: "ease", duration: 600 } : { center: position, type: "jump" });
     }, FOLLOW_PIN_DELAY_MS);
     return () => clearTimeout(timer);
   }, [props.pin]);

@@ -1135,6 +1135,39 @@ export function mapMarker(
   };
 }
 
+/** The edges of the map's view in degrees (Azure Maps `BoundingBox`: west, south, east, north). */
+export interface MapViewBounds { west: number; south: number; east: number; north: number }
+
+/** A pin within this many view widths (or heights) of the view's centre is followed with an ease; a farther one with a jump. */
+export const MAP_EASE_VIEWS = 2;
+
+/**
+ * How the camera follows a pin that is outside the view (D187, `GD_MAP_FAR_JUMP`).
+ *
+ * DIVERGENCE (the ease is this app's, D25; the canvas map has none): an ease across a long distance renders every frame of its 600 ms
+ * and requests the tiles of each position it passes, then cancels them. A capture of one New Project (9 Dec 2026) saw 295 tile
+ * requests, 272 cancelled: the view had started on the default point (`MAP_DEFAULT`), moved to the device location, then to the typed
+ * coordinates. A near pin still eases; a far one jumps and requests the tiles of its final view only. `farJump = false` is the
+ * twin: always ease, as before.
+ */
+export function mapCameraMove(
+  view: MapViewBounds,
+  pin: { lat: number; lng: number },
+  farJump: boolean = true,
+): "ease" | "jump" {
+  if (!farJump) return "ease";
+  const { west, south, east, north } = view;
+  if (![west, south, east, north, pin.lat, pin.lng].every(Number.isFinite)) return "ease";
+  // A view that crosses the antimeridian has west > east.
+  const width = east >= west ? east - west : east - west + 360;
+  const height = north - south;
+  const centreLng = west + width / 2;
+  const centreLat = south + height / 2;
+  const dLng = Math.abs(((pin.lng - centreLng + 540) % 360) - 180);
+  const dLat = Math.abs(pin.lat - centreLat);
+  return dLng <= MAP_EASE_VIEWS * width && dLat <= MAP_EASE_VIEWS * height ? "ease" : "jump";
+}
+
 /**
  * `OnMapClick`: `If(Or(locChangedLatitude <> Self.ClickedLocation.Latitude, locChangedLongitude <> …Longitude),
  * UpdateContext({locLocationChanged: true}))` (Y:4423-4433) — a click on a different point opens the confirmation.

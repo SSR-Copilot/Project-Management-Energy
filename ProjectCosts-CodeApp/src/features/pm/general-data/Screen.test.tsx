@@ -10,6 +10,7 @@ import { DataMemoryRouter as MemoryRouter } from "@/test/DataMemoryRouter";
 import { useLocation } from "react-router-dom";
 import { vsbTheme } from "@/theme/fluent";
 import { CHOICE, ES } from "@/data/dataverseNames";
+import { isFreshProject, resetFreshProjects } from "@/data/freshProjects";
 import { GD_LABELS, MAP_MESSAGES, MSG, type ProjectRow } from "./rules";
 
 const ROW: ProjectRow = {
@@ -249,6 +250,8 @@ describe("UT-GDATA General Data screen (connected)", () => {
   });
 
   it("UT-GDATA-909 New Project: Save creates the project, finishes the save on the re-read row, and opens it", async () => {
+    resetFreshProjects();
+    expect(isFreshProject("p-new")).toBe(false);
     state.run.mockImplementation(async (job: unknown) => {
       const j = job as { plan: unknown; resolved?: unknown };
       if (typeof j.plan === "function") { j.resolved = await (j.plan as () => Promise<unknown>)(); return []; }
@@ -310,6 +313,8 @@ describe("UT-GDATA General Data screen (connected)", () => {
     // The screen switches to the new project (replace), not blocked by the leave guard.
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/project/general?projectId=p-new"));
     expect(screen.queryByText("Unsaved data")).toBeNull();
+    // D187: the created project is remembered, so the Generators warm-up leaves its (empty) reads to the screen.
+    expect(isFreshProject("p-new")).toBe(true);
   }, 60_000);
 
   it("UT-GDATA-907 the shareholding panel opens from Edit with the canvas labels", async () => {
