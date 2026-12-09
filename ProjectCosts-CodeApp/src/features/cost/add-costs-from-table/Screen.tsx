@@ -19,7 +19,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { EmptyState, ExpandChevron, FormPanel, LoadingOverlay, PanelButtons, WriteStatus } from "@/components";
 import { useSession } from "@/app/SessionContext";
 import { serverEnforcedProvider } from "@/platform/privileges";
-import { costAllowedStart, SENTINEL_YEAR } from "@/features/cost/capex-costs/clusters";
+import { costAllowedStart } from "@/features/cost/capex-costs/clusters";
 import { CATEGORY_LABELS, resolveCategory } from "@/features/cost/capex-costs/rules";
 import { useAddCostSheet, useSaveAddCostSheet } from "@/features/cost/costing/useCostBook";
 import { useCostWriteInFlight, useWriteFailureReport } from "@/features/cost/costing/useCostWriteFlight";
@@ -34,7 +34,7 @@ import { rootCauseDetail } from "@/platform/errors";
 import { probeRender } from "@/platform/renderProbe";
 import {
   ADDCOST_MSG, ADDCOST_SPINNER, buildInitialSheet, canOpenBulkEdit, canSaveBulkEdit, payerDefaultsByNumber,
-  saveFailureText, sheetTitle, sheetYearRange, showsCheckingPhase, subAccountKey, validateCostDescription, validateSheet,
+  saveFailureText, sheetTitle, sheetYears, showsCheckingPhase, subAccountKey, validateCostDescription, validateSheet,
   warnCostPaidByDiffers, type SheetRow, type ValidationError,
 } from "./rules";
 
@@ -119,8 +119,6 @@ export default function AddCostsFromTableScreen() {
   const [checking, setChecking] = useState(false);
 
   const currentYear = new Date().getFullYear();
-  const codDate = project?.milestones?.operationsStartCod;
-  const codYear = codDate && codDate.getFullYear() > SENTINEL_YEAR ? codDate.getFullYear() : null;
   /*
    * `locCostAllowedStartYear` — the sheet's FIRST year, and the single most dangerous number on
    * this screen: get it wrong and every already-booked year below it falls outside the grid.
@@ -132,7 +130,13 @@ export default function AddCostsFromTableScreen() {
    * which read the wrong column entirely; see `loadProject` in `src/data/project.ts`.)
    */
   const costAllowedStartYear = costAllowedStart(project ?? {}, project?.startClusterNo ?? 0).year;
-  const years = sheetYearRange(costAllowedStartYear, codYear);
+  /*
+   * D185 (Azure bug 15568): the sheet's years are the Add / Edit panel's list (`sheetYears` -> `panelYears`), widened to every year of
+   * the loaded cost rows, so a contract booked after COD + 3 is on the grid instead of reading back empty.
+   */
+  const loadedCosts = sheetQuery.data?.costs;
+  const costYears = useMemo(() => [...new Set((loadedCosts ?? []).map((c) => c.year))], [loadedCosts]);
+  const years = sheetYears(project ?? {}, costAllowedStartYear, costYears);
 
   const [originalRows, setOriginalRows] = useState<SheetRow[]>([]);
   const [currentRows, setCurrentRows] = useState<SheetRow[]>([]);

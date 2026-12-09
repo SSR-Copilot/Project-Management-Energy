@@ -17,6 +17,7 @@
  */
 
 import { collator } from "@/domain/locale";
+import { panelYears, SENTINEL_YEAR } from "@/features/cost/capex-costs/clusters";
 
 /** OPT-29 (B8): `localeCompare(b, "en", { sensitivity: "base" })`, pooled once (UT-COLLATOR-OPT-001). */
 const BASE_EN_COLLATOR = collator("en", { sensitivity: "base" });
@@ -311,7 +312,10 @@ function firstBy<T, K>(items: readonly T[], keyOf: (item: T) => K): Map<K, T> {
 
 /* ═══════════════════════════════════════════════════════════════ years ══ */
 
-/** The sheet spans [costAllowedStartYear, codYear + 3], falling back to 2050 with no COD. */
+/**
+ * The CANVAS sheet range, kept as the twin of `sheetYears`: [costAllowedStartYear, codYear + 3], falling back to 2050 with no COD
+ * (`locEndingYear`, `Capex Costs Screen.pa.yaml:2796-2806`).
+ */
 export function sheetYearRange(
   costAllowedStartYear: number,
   codYear: number | null,
@@ -320,6 +324,36 @@ export function sheetYearRange(
   const end = codYear === null ? 2050 : codYear + 3;
   const span = Math.max(end - start + 1, 1);
   return { start, end, years: Array.from({ length: span }, (_, i) => start + i) };
+}
+
+/**
+ * DIVERGENCE (Azure bug 15568, D185): the sheet's years are the SAME list the Add / Edit panel's year gallery and the Years
+ * dropdown on the CAPEX / DEVEX screen show (`panelYears`, D182): `Year(allowed start)` to
+ * `Year(Coalesce(COD, End Date, 5-Construction, Today())) + 3`, widened to every year that already carries a cost.
+ *
+ * The canvas gives the sheet its own, narrower range (`sheetYearRange`: COD year + 3, else 2050) and the grid drops anything
+ * outside it. A contract whose costs all lie after COD + 3 (a project whose milestones were moved earlier after its Standard
+ * costs were booked) then read back with no cost at all, blocked the whole Save with "Each cost item must be assigned a cost.",
+ * and a contract with a few months outside lost them from view. `costYears` (every year of the loaded cost rows) keeps the
+ * grid wide enough for what is stored. `follow = false`, or a start year that is not a number, is the canvas range.
+ */
+export const SHEET_YEARS_FOLLOW_PANEL = true;
+
+export function sheetYears(
+  project: Parameters<typeof panelYears>[0],
+  costAllowedStartYear: number,
+  costYears: readonly number[],
+  today: Date = new Date(),
+  follow: boolean = SHEET_YEARS_FOLLOW_PANEL,
+): { start: number; end: number; years: number[] } {
+  if (follow) {
+    const list = panelYears(project, costAllowedStartYear, costYears, today);
+    const first = list[0];
+    const last = list[list.length - 1];
+    if (first !== undefined && last !== undefined) return { start: first, end: last, years: list };
+  }
+  const cod = project.milestones?.operationsStartCod;
+  return sheetYearRange(costAllowedStartYear, cod && cod.getFullYear() > SENTINEL_YEAR ? cod.getFullYear() : null);
 }
 
 /** colReference spans at least 15 years: Sequence(Max(Year(End)-Year(Start), 15), Year(Start)). */

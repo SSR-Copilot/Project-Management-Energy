@@ -9694,3 +9694,16 @@ Note (8 Dec 2026): CA-51 (`7930a2d`, Production PV panel spacing, Azure bug 1541
 5. Not changed: the validation rules, the Required fields text, Save gating, the Sales Completion Date label, layout (both Sales fields already use the tall row that holds Sales Completion's message; not checked by eye in a browser), any write.
 6. Open: the wording, and whether Sales Completion Date should also show a message when it is blank and Sales Start is set (the canvas hides it then, by Power Fx blank semantics; this change does not touch it).
 7. Tests: UT-MSTONE-085..087, 912; UT-MSTONE-062 and 068 updated.
+
+## D185 — Add Costs from Table: the sheet's years follow the Add / Edit panel and the Years dropdown, widened to every booked year (9 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
+
+**Status:** built and tested locally (9 Dec 2026), NOT product-approved, not run on QA. Bug CA-58 in `01-BUGS-FOUND.md` (the analysis from the QA data); file 13. Azure bug 15568. Builds on D182 (the dropdown follows the panel).
+**Requested by:** the product owner (9 Dec 2026): option A, with the sheet's end year following exactly the logic of the Add / Edit panel's year list, which the Years dropdown on the CAPEX / DEVEX screen also shows.
+
+1. **DIVERGENCE from the canvas.** The canvas sheet runs from `locCostAllowedStartYear` to `Year(COD) + 3`, else 2050 (`locEndingYear`, `Capex Costs Screen.pa.yaml:2796-2806`). The code app now uses `panelYears` (`capex-costs/clusters.ts`): `Year(allowed start)` to `Year(Coalesce(COD, End Date, 5-Construction, Today())) + 3`, plus the extension that a year already carrying a cost is never left off, at the start as well as at the end.
+2. One function, `sheetYears(project, costAllowedStartYear, costYears)` in `add-costs-from-table/rules.ts`, which calls `panelYears`; there is no second copy of the rule (a test compares it with `panelYears` and with `dropdownYearWindow`, UT-ADDYEARS-001/002). The canvas range stays as `sheetYearRange` (the twin); `SHEET_YEARS_FOLLOW_PANEL = false` returns it.
+3. `costYears` = every year of the cost rows the sheet loaded (all years of the category's contracts), so the grid is always wide enough for what is stored: a contract booked after COD + 3 is on the grid, not "missing costs", and no month is hidden.
+4. Effects to know: a project with no COD ends at the End Date's year + 3 (not 2050); a project whose COD is far before its End Date still ends at COD + 3 unless costs lie later; a stored cost in a very early year widens the sheet to the left (as the panel does). The grid gets wider only in those cases.
+5. Not changed: validation 6 itself (still the canvas rule: a contract needs one non-zero month), the Save plan, deletions, the Standard contract creation, the sheet's start year (`costAllowedStart`), any write.
+6. Open: (a) the product owner's confirmation of the divergence; (b) whether a Standard contract should be created with costs after COD + 3 in the first place (the milestone move that produced the QA data is not part of this change); (c) the canvas behaviour for a contract booked past COD + 3 was not observed (the canvas twin project exists in QA, 00002728).
+7. Tests: UT-ADDYEARS-001..004, 010, 011 (`add-costs-from-table/sheetYears.test.ts`). The 926 tests of the Add Costs and CAPEX folders pass.
