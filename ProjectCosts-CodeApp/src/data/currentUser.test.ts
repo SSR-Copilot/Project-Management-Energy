@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { badgeScopeFromRoles, languageLabel, ROLE_ALL_COUNTRIES } from "./currentUser";
+import { badgeScopeFromRoles, languageLabel, photoDataUrl, MICROSOFT_PROFILE_PHOTO, ROLE_ALL_COUNTRIES } from "./currentUser";
 
 describe("languageLabel", () => {
   it("UT-CU-001 formats the badge row as `<tag>, [<lang>]`", () => {
@@ -84,5 +84,33 @@ describe("badgeScopeFromRoles", () => {
       .isProjectDataAllCountries).toBe(true);
     expect(badgeScopeFromRoles([role("r1", "VSB - Controller Own Data")], countries)
       .isProjectDataAllCountries).toBe(false);
+  });
+});
+
+describe("photoDataUrl (D186)", () => {
+  const body = (start: string) => `${start}${"A".repeat(200)}`;
+  it("UT-CU-120 turns the connector's base64 text into an image the header can show, typed from its own bytes", () => {
+    expect(photoDataUrl(body("/9j/"))).toBe(`data:image/jpeg;base64,${body("/9j/")}`);
+    expect(photoDataUrl(body("iVBOR"))).toBe(`data:image/png;base64,${body("iVBOR")}`);
+    expect(photoDataUrl(body("R0lG"))).toBe(`data:image/gif;base64,${body("R0lG")}`);
+    expect(photoDataUrl(body("UklG"))).toBe(`data:image/jpeg;base64,${body("UklG")}`);   // unknown bytes: Microsoft's usual type
+    expect(photoDataUrl(`  ${body("/9j/").slice(0, 120)}
+${body("/9j/").slice(120)}  `)).toBe(`data:image/jpeg;base64,${body("/9j/")}`);
+  });
+
+  it("UT-CU-121 keeps an answer that is already a data URL", () => {
+    const url = `data:image/jpeg;base64,${"A".repeat(120)}`;
+    expect(photoDataUrl(url)).toBe(url);
+    expect(photoDataUrl("data:image/jpeg;base64,")).toBeUndefined();
+  });
+
+  it("UT-CU-122 an empty answer, an error body or anything that is not base64 is no photo, never a broken image", () => {
+    for (const bad of [undefined, null, 0, {}, "", "   ", "abc", '{"error":{"code":"ImageNotFound","message":"The photo does not exist"}}', "<html>404</html>"]) {
+      expect(photoDataUrl(bad)).toBeUndefined();
+    }
+  });
+
+  it("UT-CU-123 the Microsoft photo is on, and Dataverse's entityimage is only the fallback", () => {
+    expect(MICROSOFT_PROFILE_PHOTO).toBe(true);
   });
 });

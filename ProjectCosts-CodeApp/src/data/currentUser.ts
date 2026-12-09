@@ -20,11 +20,13 @@
  * Same person, two different strings, and the header was showing the wrong one.
  */
 import { AadusersService } from "@/generated/services/AadusersService";
+import { Office365UsersService } from "@/generated/services/Office365UsersService";
 import { RolesService } from "@/generated/services/RolesService";
 import { SystemusersService } from "@/generated/services/SystemusersService";
 import { TeamsService } from "@/generated/services/TeamsService";
 import { Vsb_countriesService } from "@/generated/services/Vsb_countriesService";
 import { startupFlags } from "@/app/startupFlags";
+import { loggedCall } from "@/platform/requestLog";
 import { bootDvopt } from "./bootDvoptFlags";
 import { fetchAll } from "./client";
 import { and, eq, guid, or } from "./odata";
@@ -45,10 +47,11 @@ export interface CurrentUser {
   /**
    * `img_cmp_In_Header_UserImage.Image = User().Image`, as a `data:` URL.
    *
-   * Dataverse hands `systemuser.entityimage` back as base64 when it is selected, which is
-   * the same thing the canvas player inlines into that `<img src>`. Undefined when the user
-   * has no photo — the avatar then falls back to a silhouette, which is what the canvas
-   * shows too (its default `User().Image` is a grey person bitmap).
+   * `User().Image` in the canvas is the user's MICROSOFT 365 profile photo, so that is what this is (Azure bug: the badge showed the
+   * template picture although the user had set a photo): the Office 365 Users connector's `UserPhoto_V2` for the signed-in user's
+   * Entra object id (`MICROSOFT_PROFILE_PHOTO`, D186). If Microsoft holds no photo for the user, or the call cannot be made, the
+   * Dataverse `systemuser.entityimage` (base64, the older source) is used, and failing that nothing: the avatar then shows the
+   * silhouette, which is what the canvas shows when `User().Image` is its default grey person bitmap.
    */
   photo?: string;
   /**
@@ -161,6 +164,42 @@ export function badgeRolesFilter(association: string | undefined): string | unde
   return and(or(...BADGE_ROLE_NAMES.map((n) => eq("name", n))), association);
 }
 
+/**
+ * D186: the badge picture is the user's Microsoft 365 profile photo, as the canvas `User().Image` is. `false` goes back to the
+ * Dataverse `entityimage` only (the way back, no connector call).
+ */
+export const MICROSOFT_PROFILE_PHOTO = true;
+
+/**
+ * The connector answers with the photo's bytes as base64 text (some versions already as a `data:` URL). Returns a `data:` URL the
+ * `<img>` can show, with the type read from the bytes' own signature (JPEG `/9j/`, PNG `iVBOR`, GIF `R0lG`; Microsoft 365 photos are
+ * JPEG), or undefined for an empty answer or text that is not an image (an error body must never become a broken picture).
+ */
+export function photoDataUrl(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const text = raw.trim();
+  if (text.startsWith("data:image/")) return text.includes(",") && text.length > 40 ? text : undefined;
+  const base64 = text.replace(/\s+/g, "");
+  if (base64.length < 100 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return undefined;
+  const type = base64.startsWith("iVBOR") ? "png" : base64.startsWith("R0lG") ? "gif" : "jpeg";
+  return `data:image/${type};base64,${base64}`;
+}
+
+/**
+ * The Microsoft 365 photo of the signed-in user. A user with no photo answers 404 and a failed call answers an error result:
+ * both are "no photo" (undefined) here, never a thrown error, so the badge keeps its name, mail and rows (the same degrade-a-row
+ * rule as the lookups below). Traced as a `[VSB]` read (CONVENTIONS rule 23); the count is 1 with a photo, 0 without.
+ */
+const readMicrosoftPhoto = (entraObjectId: string): Promise<string | undefined> =>
+  loggedCall(
+    "read", "Office 365 Users UserPhoto_V2",
+    async () => {
+      const result = await Office365UsersService.UserPhoto_V2(entraObjectId);
+      return result.success ? photoDataUrl(result.data) : undefined;
+    },
+    (photo) => (photo ? 1 : 0),
+  ).catch(() => undefined);
+
 const readUserRow = (entraObjectId: string) => fetchAll(
   "look up the signed-in user",
   (o) => SystemusersService.getAll(o),
@@ -216,6 +255,8 @@ export async function loadCurrentUser(entraObjectId: string | undefined, options
    */
   const parallel = startupFlags.parallelUserLookups;
   const userRead = readUserRow(entraObjectId);
+  // D186: independent of every other read, so it starts with them and is awaited last (it never rejects).
+  const photoRead = MICROSOFT_PROFILE_PHOTO ? readMicrosoftPhoto(entraObjectId) : Promise.resolve(undefined);
   const directoryRead = parallel ? readDirectoryEntry(entraObjectId) : undefined;
   const countryRead = parallel
     ? (options.readCountries && bootDvopt().countriesOneKey
@@ -241,12 +282,15 @@ export async function loadCurrentUser(entraObjectId: string | undefined, options
     ? await loadBadgeScope(userId, countryRead).catch(() => undefined)
     : undefined;
 
+  const microsoftPhoto = await photoRead;
+  const photo = microsoftPhoto ?? (row?.entityimage ? `data:image/png;base64,${row.entityimage}` : undefined);
+
   return {
     fullName: row?.fullname ?? undefined,
     mail: row?.internalemailaddress ?? undefined,
     ...(userId ? { systemUserId: userId } : {}),
     companyName: aad[0]?.companyname ?? undefined,
-    ...(row?.entityimage ? { photo: `data:image/png;base64,${row.entityimage}` } : {}),
+    ...(photo ? { photo } : {}),
     editableCountries: scope?.editableCountries ?? [],
     isProjectDataAllCountries: scope?.isProjectDataAllCountries ?? false,
     isApplicationAdministrator: scope?.isApplicationAdministrator ?? false,

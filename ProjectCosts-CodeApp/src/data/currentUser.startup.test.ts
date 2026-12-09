@@ -10,7 +10,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { startupFlags } from "@/app/startupFlags";
 
 interface Call { name: string; filter: string | undefined; release: (rows: unknown[]) => void }
-const log = vi.hoisted(() => ({ calls: [] as Call[], auto: undefined as undefined | ((c: { name: string; filter?: string }) => unknown[]) }));
+const log = vi.hoisted(() => ({
+  calls: [] as Call[], auto: undefined as undefined | ((c: { name: string; filter?: string }) => unknown[]),
+  /** `Office365UsersService.UserPhoto_V2`: the Microsoft 365 photo (D186). Default: Microsoft holds none (a failed result). */
+  photo: vi.fn(async (_id: string): Promise<unknown> => ({ success: false })),
+}));
 
 function fake(name: string) {
   return {
@@ -28,6 +32,7 @@ vi.mock("@/generated/services/AadusersService", () => ({ AadusersService: fake("
 vi.mock("@/generated/services/RolesService", () => ({ RolesService: fake("roles") }));
 vi.mock("@/generated/services/TeamsService", () => ({ TeamsService: fake("teams") }));
 vi.mock("@/generated/services/Vsb_countriesService", () => ({ Vsb_countriesService: fake("countries") }));
+vi.mock("@/generated/services/Office365UsersService", () => ({ Office365UsersService: { UserPhoto_V2: (id: string) => log.photo(id) } }));
 
 import {
   BADGE_ROLE_NAMES, badgeRolesFilter, loadCurrentUser,
@@ -45,6 +50,8 @@ const optimised = startupFlags.parallelUserLookups;
 beforeEach(() => {
   log.calls.length = 0;
   log.auto = undefined;
+  log.photo.mockReset();
+  log.photo.mockResolvedValue({ success: false });
   startupFlags.parallelUserLookups = optimised;
 });
 
@@ -180,5 +187,61 @@ describe("the signed-in user's start-up lookups", () => {
     const user = await loadCurrentUser(ENTRA);
     expect(user.fullName).toBe("A");
     expect(user.companyName).toBeUndefined();
+  });
+});
+
+/* ── the badge picture: the Microsoft 365 profile photo (D186) ───────────────────────────────────────────────────────── */
+
+const JPEG = `/9j/${"A".repeat(200)}`; // base64 text that starts like a JPEG
+const userRows = (entityimage?: string) => ({ name }: { name: string }) =>
+  name === "systemusers" ? [{ systemuserid: USER_ID, fullname: "A B", ...(entityimage ? { entityimage } : {}) }] : [];
+
+describe("the signed-in user's badge picture (D186)", () => {
+  it("UT-CU-110 is the Microsoft 365 photo of the signed-in user, asked for by Entra object id, beside the other reads", async () => {
+    log.photo.mockResolvedValue({ success: true, data: JPEG });
+    log.auto = userRows("REFERENCE-IMAGE");
+    const user = await loadCurrentUser(ENTRA);
+    expect(log.photo).toHaveBeenCalledTimes(1);
+    expect(log.photo).toHaveBeenCalledWith(ENTRA);
+    expect(user.photo).toBe(`data:image/jpeg;base64,${JPEG}`);
+    // The Dataverse image is NOT preferred over Microsoft's.
+    expect(user.photo).not.toContain("REFERENCE-IMAGE");
+  });
+
+  it("UT-CU-111 starts with the user row, not after it", async () => {
+    startupFlags.parallelUserLookups = true;
+    const done = loadCurrentUser(ENTRA);
+    await flush();
+    // The photo call is out while the user row is still unanswered.
+    expect(log.photo).toHaveBeenCalledTimes(1);
+    log.auto = () => [];
+    log.calls.forEach((c) => c.release([]));
+    await done;
+  });
+
+  it("UT-CU-112 a user with no Microsoft photo (a failed or empty answer) keeps the Dataverse image, else no photo", async () => {
+    log.auto = userRows("QUJD".repeat(40));
+    const withImage = await loadCurrentUser(ENTRA);
+    expect(withImage.photo).toBe(`data:image/png;base64,${"QUJD".repeat(40)}`);
+
+    log.photo.mockResolvedValue({ success: true, data: "" });
+    log.auto = userRows();
+    const none = await loadCurrentUser(ENTRA);
+    expect(none.photo).toBeUndefined();
+    expect("photo" in none).toBe(false);          // the header then shows the silhouette
+  });
+
+  it("UT-CU-113 a photo call that throws costs the picture only: name and the rest are unchanged", async () => {
+    log.photo.mockRejectedValue(new Error("Office 365 Users connection not authorised"));
+    log.auto = userRows();
+    const user = await loadCurrentUser(ENTRA);
+    expect(user.fullName).toBe("A B");
+    expect(user.photo).toBeUndefined();
+  });
+
+  it("UT-CU-114 no Entra object id: nothing is asked, no photo", async () => {
+    const user = await loadCurrentUser(undefined);
+    expect(log.photo).not.toHaveBeenCalled();
+    expect(user.photo).toBeUndefined();
   });
 });

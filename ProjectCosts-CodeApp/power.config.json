@@ -146,6 +146,14 @@
         "workflowDisplayName": "Get Azure Maps SAS Token",
         "workflowName": "5ebce9d1-d9c9-f20c-7b1e-b2360e252b77"
       }
+    },
+    "31ff09a9-b1ae-44c9-b719-1d5453d3d650": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_office365users",
+      "displayName": "Office 365 Users",
+      "dataSources": [
+        "office365users"
+      ],
+      "dataSets": {}
     }
   },
   "databaseReferences": {
