@@ -9681,3 +9681,16 @@ Note (8 Dec 2026): CA-51 (`7930a2d`, Production PV panel spacing, Azure bug 1541
 4. **Not a divergence from the canvas:** the canvas reads the project on every visit (`OnVisible`). No write, string or privilege changes.
 5. Known remainder: a stale copy is shown for the length of its re-read when the page opens (stale-while-revalidate, as for Generators after D179), not a blank page. Cross-tab or cross-user changes are not covered (only `refetchOnWindowFocus`).
 6. Tests: UT-PMCOPIES-001..003 (the list against each screen's real key), 010..014 (the option: the bug without it, stale and no fetch with it, the next screen reads fresh, an own key keeps its refetch, a failed save), 02x (four saves, real hooks), 029; UT-PRODHOOK-006.
+
+## D184 — Milestones: Sales Start Date shows a message under the field when it is invalid (9 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
+
+**Status:** built and tested locally (9 Dec 2026), NOT product-approved, not run on DEV or QA. Bug CA-57 in `01-BUGS-FOUND.md` (the analysis); file 13. Azure PBI 15566 ("Improvement validation message sales start date").
+**Requested by:** Azure PBI 15566: "Sales Start Date" is missing a validation message.
+
+1. **DIVERGENCE from the canvas.** The canvas has no `lbl_…_Sales_Start_Date_ErrorMessage` label; it validates the field (blank, or not before Sales Completion Date) and shows the result only in the Required fields tooltip and the disabled Save. The code app shows a message under the field in the same cases.
+2. The rule: `salesStartErrorVisible(dates, follow)` in `rules.ts`, equal to "the validation row `SalesStartDate` is invalid" (blank, Sales Completion Date blank, or start not strictly before completion). The message is never missing for an invalid field and never shown for a valid one (UT-MSTONE-085 compares it with `validateMilestones` in seven cases).
+3. The text is NEW: "The date needs to be earlier than Sales Completion Date." It mirrors the Sales Completion Date text ("The date needs to be later than sales starts date.") in meaning; the wording is a proposal. Not canvas copy (rule 7 does not apply; this entry stands in for the citation).
+4. **Reversible:** `SALES_START_ERROR_LABEL = false` (the canvas twin) shows no message; `salesStartErrorVisible(d, false)` is the twin the test pins (UT-MSTONE-086).
+5. Not changed: the validation rules, the Required fields text, Save gating, the Sales Completion Date label, layout (both Sales fields already use the tall row that holds Sales Completion's message; not checked by eye in a browser), any write.
+6. Open: the wording, and whether Sales Completion Date should also show a message when it is blank and Sales Start is set (the canvas hides it then, by Power Fx blank semantics; this change does not touch it).
+7. Tests: UT-MSTONE-085..087, 912; UT-MSTONE-062 and 068 updated.

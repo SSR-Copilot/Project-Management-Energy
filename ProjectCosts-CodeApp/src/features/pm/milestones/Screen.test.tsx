@@ -199,6 +199,24 @@ describe("UT-MSTONE Screen (connected, D26)", () => {
     expect(screen.getByRole("button", { name: SAVE }).hasAttribute("disabled")).toBe(true);
   });
 
+  it("UT-MSTONE-912 Sales Start Date shows its own message when blank or not before Sales Completion (Azure PBI 15566, D184)", async () => {
+    const MSG = "The date needs to be earlier than Sales Completion Date.";
+    renderScreen();
+    // A valid pair: no message.
+    expect(screen.queryByText(MSG)).toBeNull();
+    // After Sales Completion (2031-06-01): the message appears, as does the Required fields button.
+    typeDate(dtp("Sales_StartDate"), "2031-08-01");
+    expect(await screen.findByText(MSG)).toBeTruthy();
+    expect(screen.getByTestId("ibtn_GeneralData_DisplayProject_Body_Buttons_Requered_Fileds_1")).toBeTruthy();
+    expect(screen.getByRole("button", { name: SAVE }).hasAttribute("disabled")).toBe(true);
+    // Back before it: the message goes.
+    typeDate(dtp("Sales_StartDate"), "2031-01-01");
+    await waitFor(() => expect(screen.queryByText(MSG)).toBeNull());
+    // Blank: the message shows again.
+    typeDate(dtp("Sales_StartDate"), "");
+    expect(await screen.findByText(MSG)).toBeTruthy();
+  });
+
   it("UT-MSTONE-907 a project without a Project ID is locked: dates disabled, CalendarAdd not", () => {
     renderScreen({ ...PROJECT, projectNumber: null });
     expect(screen.getByTestId("con_Milestones_Page_LockMessage").textContent).toContain(MILESTONES_MSG.lockMessage);

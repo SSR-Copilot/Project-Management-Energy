@@ -377,10 +377,31 @@ export const requiredFieldsContent = (v: MilestoneValidation): string =>
   invalidMessages(v).map((t) => `${t}\n`).join("");
 
 /**
+ * DIVERGENCE (Azure PBI 15566, D184): the canvas has NO `lbl_…_Sales_Start_Date_ErrorMessage`.
+ * A blank Sales Start Date, or one that is not before the Sales Completion Date, turns its
+ * `colMilestonesFormValidation` row invalid (the "Check input for Sales Start Date." line in the
+ * Required fields tooltip and a disabled Save), but nothing is written under the field. The code app
+ * writes a message there, `MILESTONE_FIELD_ERROR.SalesStartDate`, in the same cases. `false` is
+ * the canvas: no message under the field.
+ */
+export const SALES_START_ERROR_LABEL = true;
+
+/**
+ * When the message under Sales Start Date shows. It follows the validation row of `validateMilestones`
+ * exactly (blank, Sales Completion Date blank, or not strictly before it), so a message is shown
+ * whenever the field counts as invalid. Pass `follow = false` for the canvas, which never shows one.
+ */
+export function salesStartErrorVisible(dates: MilestoneDates, follow: boolean = SALES_START_ERROR_LABEL): boolean {
+  if (!follow) return false;
+  const start = time(dates.SalesStartDate), end = time(dates.StartCompleted);
+  return !(start !== null && end !== null && start < end);
+}
+
+/**
  * `lbl_…_<Field>_ErrorMessage.Visible` (Y:1630-3804), which is NOT the validation row: the label
  * hides while the predecessor is blank (Power Fx `date <= Blank()` is false, `date > Blank()` is
  * true), and the Cluster 1–4 labels hide once the start cluster passes them. Sales Start has no
- * error label.
+ * canvas error label; the code app adds one (`salesStartErrorVisible`, D184).
  */
 export function isMilestoneFieldErrorVisible(
   key: Exclude<MilestoneKey, "ShareOfFarmdown">,
@@ -420,7 +441,7 @@ export function isMilestoneFieldErrorVisible(
       return blank("OperationsStartDate") || le("OperationsStartDate", "Construction");
     case "EndDate": return !gt("EndDate", "OperationsStartDate");
     case "StartCompleted": return !gt("StartCompleted", "SalesStartDate");
-    case "SalesStartDate": return false;
+    case "SalesStartDate": return salesStartErrorVisible(dates);
   }
 }
 
@@ -1601,7 +1622,8 @@ export const LEAVE_DIALOG = {
  * rendered UNDER each date field, verbatim. It differs from `MILESTONE_CHAIN[].text` (the
  * `colMilestonesFormValidation.Text` the "Required fields" InfoButton lists) for Project Start
  * ("cannot be empty") and Cluster 1 ("Project Start Date"). Sales Start Date has no error
- * label in the canvas.
+ * label in the canvas; its text below is NEW (D184, Azure PBI 15566), the mirror of the Sales
+ * Completion Date text, and is not canvas copy.
  */
 export const MILESTONE_FIELD_ERROR: Partial<Record<Exclude<MilestoneKey, "ShareOfFarmdown">, string>> = {
   StartDate: "The Project Start Date cannot be empty.",
@@ -1613,6 +1635,8 @@ export const MILESTONE_FIELD_ERROR: Partial<Record<Exclude<MilestoneKey, "ShareO
   Construction: "The date needs to be later than Final Investment Decision date.",
   OperationsStartDate: "The date needs to be later than Cluster 5 date.",
   EndDate: "The date needs to be later than Cluster 6 date.",
+  /** DIVERGENCE (D184): NOT canvas copy; the canvas has no label here. Mirrors the line below, in the same wording style. */
+  SalesStartDate: "The date needs to be earlier than Sales Completion Date.",
   StartCompleted: "The date needs to be later than sales starts date.",
 };
 

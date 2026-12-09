@@ -18,6 +18,7 @@ import {
   isDerivedMilestone, classifyDerivedMilestones, resetShareOfFarmdown,
   isMilestoneFieldVisible, isFirstDateColumnVisible, isRecalculateVisible, farmdownError, MILESTONES_MSG, MILESTONE_FIELD_ERROR,
   accumulatedIndexCanvasParity, requiredFieldsContent, isMilestoneFieldErrorVisible, nextDirtyKeys,
+  salesStartErrorVisible, SALES_START_ERROR_LABEL,
   recalculateMilestoneCanvasParity, isRecalculateEnabled, needsPlantCostRecalculationCanvasParity,
   cancelMilestones, cancelMilestonesCanvasParity, formatFarmdown, formatShortDateTime24,
   revenueSeedWouldRun, sameDate, HEDGE_TYPE_INDIVIDUAL_VOLUMES, FABRIC_JOB_STATUS, RECALC_SOURCE,
@@ -837,7 +838,8 @@ describe("UT-MSTONE field visibility and screen copy", () => {
 
   it("UT-MSTONE-062 the field error copy is the canvas label text", () => {
     expect(MILESTONE_FIELD_ERROR.StartDate).toBe("The Project Start Date cannot be empty.");
-    expect(MILESTONE_FIELD_ERROR.SalesStartDate).toBeUndefined();
+    // DIVERGENCE (D184): the canvas has no Sales Start label; this one is NEW copy, see UT-MSTONE-085.
+    expect(MILESTONE_FIELD_ERROR.SalesStartDate).toBe("The date needs to be earlier than Sales Completion Date.");
     expect(MILESTONE_FIELD_ERROR.LegallyBindingPermits).toBe("The date needs to be later than Cluster 3 date.");
   });
 });
@@ -906,7 +908,8 @@ describe("UT-MSTONE field errors, dirty rows and Cancel (D26)", () => {
     expect(isMilestoneFieldErrorVisible("EndDate", dates({ EndDate: null }), 0)).toBe(true);
     expect(isMilestoneFieldErrorVisible("StartDate", dates({ StartDate: null }), 1)).toBe(false);
     expect(isMilestoneFieldErrorVisible("FeasibilityStudies", dates({ FeasibilityStudies: null }), 1)).toBe(true);
-    expect(isMilestoneFieldErrorVisible("SalesStartDate", dates({ SalesStartDate: null }), 0)).toBe(false);
+    // Sales Start: no canvas label; the code app shows one (D184), see UT-MSTONE-085..087.
+    expect(isMilestoneFieldErrorVisible("SalesStartDate", dates({ SalesStartDate: null }), 0)).toBe(true);
     expect(isMilestoneFieldErrorVisible("Construction", dates(), 0)).toBe(false);
   });
 
@@ -1200,5 +1203,39 @@ describe("UT-MSTONE-DATECOL CA-48 the project's date-only columns never receive 
     expect(dateColumn(undefined)).toBeNull();
     expect(dateColumn("")).toBeNull();
     expect(dateColumn("not a date")).toBe("not a date");
+  });
+});
+
+describe("UT-MSTONE the Sales Start Date message (Azure PBI 15566, D184)", () => {
+  it("UT-MSTONE-085 DIVERGENCE: a message shows under Sales Start Date whenever its validation row is invalid; the canvas shows none", () => {
+    const cases: Array<[Partial<MilestoneDates>, boolean]> = [
+      [{}, false],                                                              // 2031-01-01 < 2031-06-01
+      [{ SalesStartDate: null }, true],                                         // blank
+      [{ SalesStartDate: "" }, true],
+      [{ StartCompleted: null }, true],                                         // nothing to precede
+      [{ SalesStartDate: "2031-06-01" }, true],                                 // same day: not strictly before
+      [{ SalesStartDate: "2031-07-01" }, true],                                 // after
+      [{ SalesStartDate: "2031-05-31" }, false],
+    ];
+    for (const [o, visible] of cases) {
+      const d = dates(o);
+      expect(salesStartErrorVisible(d)).toBe(visible);
+      // Always the same answer as the validation row, so a message is never missing for an invalid field.
+      expect(visible).toBe(!validateMilestones(d, 0).SalesStartDate.valid);
+      expect(isMilestoneFieldErrorVisible("SalesStartDate", d, 0)).toBe(visible);
+    }
+    // Sales Start is required at every start cluster.
+    expect(isMilestoneFieldErrorVisible("SalesStartDate", dates({ SalesStartDate: null }), 5)).toBe(true);
+  });
+
+  it("UT-MSTONE-086 the canvas twin: follow = false shows no message, as the canvas", () => {
+    expect(SALES_START_ERROR_LABEL).toBe(true);
+    expect(salesStartErrorVisible(dates({ SalesStartDate: null }), false)).toBe(false);
+    expect(salesStartErrorVisible(dates({ SalesStartDate: "2031-07-01" }), false)).toBe(false);
+  });
+
+  it("UT-MSTONE-087 the message copy mirrors the Sales Completion one and is not canvas copy", () => {
+    expect(MILESTONE_FIELD_ERROR.SalesStartDate).toBe("The date needs to be earlier than Sales Completion Date.");
+    expect(MILESTONE_FIELD_ERROR.StartCompleted).toBe("The date needs to be later than sales starts date.");
   });
 });
