@@ -9734,3 +9734,13 @@ Note (8 Dec 2026): CA-51 (`7930a2d`, Production PV panel spacing, Azure bug 1541
 5. **Open, for the owner:** (a) whether a jump is acceptable for a far move, or the ease should be kept and the distance at which it stops be changed (`MAP_EASE_VIEWS`); (b) `GENERATORS_WARMUP_LAZY` for every project (reads only on hover / focus of the Generators entry or after `GENERATORS_WARMUP_IDLE_MS`): the same capture shows the cost of the warm-up for a project with data was not measured, so this stays OFF; (c) a second DEV capture after the push to confirm item 4; (d) the other capture findings (the 3.5 s save chain, the serial environment-variable read, the duplicate reads) are not part of this change.
 6. **Tests:** UT-GDMAP-001..007 (`general-data/rules.mapCamera.test.ts`), 010..013 (`ProjectMap.camera.test.tsx`), UT-GENWARM-FRESH-001, 010, 020..023 (`app/generatorsWarmup.fresh.test.tsx`), UT-GDATA-909 (marks the created project).
 
+## D188 — Milestones: the Sales Completion Date error reads "The date needs to be later than Sales Starts date." (11 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
+
+**Status:** built and tested locally (11 Dec 2026), NOT product-approved. File 13.
+**Requested by:** the user (11 Dec 2026), for the Edit Project Milestones screen.
+
+1. **Text.** `MILESTONE_FIELD_ERROR.StartCompleted` (`features/pm/milestones/rules.ts`) changes from "The date needs to be later than sales starts date." to "The date needs to be later than Sales Starts date." The canvas label `lbl_…_Sales_Completion_Date_ErrorMessage.Text` (`Project General Milestones Screen.pa.yaml:3288`) has the first form. DIVERGENCE from the canvas wording (rule 7 / 8): capitalisation only.
+2. **Not changed:** when the message shows (Sales Completion Date not later than Sales Start Date), the Save gate, the "Check input for Sales Completion Date." row text, the Sales Start message of D184 ("The date needs to be earlier than Sales Completion Date."), which mirrors this one in meaning.
+3. **Open:** the D184 text for Sales Start keeps "Sales Completion Date" in full; the user did not ask to change it.
+4. **Tests:** UT-MSTONE-052 and UT-MSTONE-087 (`milestones/rules.test.ts`) pin the new text.
+

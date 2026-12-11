@@ -228,7 +228,8 @@ describe("UT-MSTONE the validation and field-error copy", () => {
     const fail = validateMilestones(dates({ SalesStartDate: "2031-07-01", StartCompleted: "2031-06-01" }), 0);
     expect(fail.StartCompleted.text).toBe("Check input for Sales Completion Date.");
     expect(fail.SalesStartDate.text).toBe("Check input for Sales Start Date.");
-    expect(MILESTONE_FIELD_ERROR.StartCompleted).toBe("The date needs to be later than sales starts date.");
+    // D188: the canvas text is "The date needs to be later than sales starts date."; the app capitalises it.
+    expect(MILESTONE_FIELD_ERROR.StartCompleted).toBe("The date needs to be later than Sales Starts date.");
   });
 
   it("UT-MSTONE-053 every row text, verbatim, in the canvas order", () => {
@@ -1236,6 +1237,7 @@ describe("UT-MSTONE the Sales Start Date message (Azure PBI 15566, D184)", () =>
 
   it("UT-MSTONE-087 the message copy mirrors the Sales Completion one and is not canvas copy", () => {
     expect(MILESTONE_FIELD_ERROR.SalesStartDate).toBe("The date needs to be earlier than Sales Completion Date.");
-    expect(MILESTONE_FIELD_ERROR.StartCompleted).toBe("The date needs to be later than sales starts date.");
+    // D188: the canvas text is "The date needs to be later than sales starts date."; the app capitalises it.
+    expect(MILESTONE_FIELD_ERROR.StartCompleted).toBe("The date needs to be later than Sales Starts date.");
   });
 });

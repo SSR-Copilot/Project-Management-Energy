@@ -1637,7 +1637,12 @@ export const MILESTONE_FIELD_ERROR: Partial<Record<Exclude<MilestoneKey, "ShareO
   EndDate: "The date needs to be later than Cluster 6 date.",
   /** DIVERGENCE (D184): NOT canvas copy; the canvas has no label here. Mirrors the line below, in the same wording style. */
   SalesStartDate: "The date needs to be earlier than Sales Completion Date.",
-  StartCompleted: "The date needs to be later than sales starts date.",
+  /**
+   * DIVERGENCE (D188): `lbl_…_Sales_Completion_Date_ErrorMessage.Text` says "The date needs to be later than sales starts date."
+   * (lower-case "sales", "starts", "date"); the product owner asked for "Sales Starts date", as the field's own caption is capitalised.
+   * Wording only: the rule that shows it (Sales Completion not later than Sales Start) is unchanged.
+   */
+  StartCompleted: "The date needs to be later than Sales Starts date.",
 };
 
 /**
