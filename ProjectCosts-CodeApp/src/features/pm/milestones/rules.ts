@@ -1626,8 +1626,12 @@ export const LEAVE_DIALOG = {
  * Completion Date text, and is not canvas copy.
  */
 export const MILESTONE_FIELD_ERROR: Partial<Record<Exclude<MilestoneKey, "ShareOfFarmdown">, string>> = {
-  StartDate: "The Project Start Date cannot be empty.",
-  FeasibilityStudies: "The date needs to be later than Project Start Date.",
+  /**
+   * DIVERGENCE (D189): the canvas texts say "Project Start Date" (capital D); the product owner asked for "Project Start date",
+   * as every other "…than <name> date." line on this screen. Wording only; the rules that show them are unchanged.
+   */
+  StartDate: "The Project Start date cannot be empty.",
+  FeasibilityStudies: "The date needs to be later than Project Start date.",
   ProjectDevelopmentStarted: "The date needs to be later than Cluster 1 date.",
   ApplicationSubmitted: "The date needs to be later than Cluster 2 date.",
   LegallyBindingPermits: "The date needs to be later than Cluster 3 date.",

@@ -838,7 +838,9 @@ describe("UT-MSTONE field visibility and screen copy", () => {
   });
 
   it("UT-MSTONE-062 the field error copy is the canvas label text", () => {
-    expect(MILESTONE_FIELD_ERROR.StartDate).toBe("The Project Start Date cannot be empty.");
+    expect(MILESTONE_FIELD_ERROR.StartDate).toBe("The Project Start date cannot be empty.");
+    // D189: "Project Start date" (the canvas has "Project Start Date").
+    expect(MILESTONE_FIELD_ERROR.FeasibilityStudies).toBe("The date needs to be later than Project Start date.");
     // DIVERGENCE (D184): the canvas has no Sales Start label; this one is NEW copy, see UT-MSTONE-085.
     expect(MILESTONE_FIELD_ERROR.SalesStartDate).toBe("The date needs to be earlier than Sales Completion Date.");
     expect(MILESTONE_FIELD_ERROR.LegallyBindingPermits).toBe("The date needs to be later than Cluster 3 date.");

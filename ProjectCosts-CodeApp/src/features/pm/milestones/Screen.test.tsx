@@ -199,6 +199,16 @@ describe("UT-MSTONE Screen (connected, D26)", () => {
     expect(screen.getByRole("button", { name: SAVE }).hasAttribute("disabled")).toBe(true);
   });
 
+  it("UT-MSTONE-913 a date error message shows its own text as a hover hint (D189)", async () => {
+    renderScreen();
+    typeDate(dtp("EndDate"), "2029-01-01");
+    const message = await screen.findByText("The date needs to be later than Cluster 6 date.");
+    fireEvent.pointerEnter(message);
+    fireEvent.mouseEnter(message);
+    const tip = await screen.findByRole("tooltip");
+    expect(tip.textContent).toBe("The date needs to be later than Cluster 6 date.");
+  });
+
   it("UT-MSTONE-912 Sales Start Date shows its own message when blank or not before Sales Completion (Azure PBI 15566, D184)", async () => {
     const MSG = "The date needs to be earlier than Sales Completion Date.";
     renderScreen();

@@ -9744,3 +9744,13 @@ Note (8 Dec 2026): CA-51 (`7930a2d`, Production PV panel spacing, Azure bug 1541
 3. **Open:** the D184 text for Sales Start keeps "Sales Completion Date" in full; the user did not ask to change it.
 4. **Tests:** UT-MSTONE-052 and UT-MSTONE-087 (`milestones/rules.test.ts`) pin the new text.
 
+## D189 — Milestones: "Project Start date" in two error messages, and a hover hint on every date error message (11 Dec 2026; number PROVISIONAL) — PROPOSED, not product-approved
+
+**Status:** built and tested locally (11 Dec 2026), NOT product-approved. File 13.
+**Requested by:** the user (11 Dec 2026), to make the validation texts on the Edit Project Milestones screen consistent.
+
+1. **Text.** In `MILESTONE_FIELD_ERROR` (`features/pm/milestones/rules.ts`): `StartDate` changes from "The Project Start Date cannot be empty." to "The Project Start date cannot be empty.", and `FeasibilityStudies` from "The date needs to be later than Project Start Date." to "The date needs to be later than Project Start date." The canvas labels have the capital "Date". DIVERGENCE (rule 7 / 8): capitalisation only.
+2. **Hover hint.** `DateField` (`components/DateField.tsx`) has a new opt-in prop `errorTooltip`: the message under the field is wrapped in a Fluent `Tooltip` whose content is the same text. Only Milestones sets it, so it applies to all its date error messages (the 11 date fields, including the D184 and D188 texts). The canvas error labels have no tooltip. The messages are one line cut with an ellipsis, so the hint is where a long text can be read in full.
+3. **Not changed:** when a message shows, the Save gate, the "Required fields" list texts (`MILESTONE_CHAIN`), the General Data screen's own copy of "The Project Start Date cannot be empty." (a different screen; not asked), the date error messages of every other screen.
+4. **Tests:** UT-MSTONE-062 in `milestones/rules.test.ts` (the two texts), UT-MSTONE-913 (`milestones/Screen.test.tsx`, the hover hint).
+

@@ -27,7 +27,7 @@
  * General Data cluster panel with its CalendarAdd button); `DateField` adds the Fluent `Field`.
  */
 import { useCallback, useMemo, type ComponentProps } from "react";
-import { Field, Input, mergeClasses } from "@fluentui/react-components";
+import { Field, Input, Tooltip, mergeClasses } from "@fluentui/react-components";
 import { DatePicker } from "@fluentui/react-datepicker-compat";
 import { CalendarMonthRegular } from "@fluentui/react-icons";
 import { dateOnly } from "@/data/odata";
@@ -161,17 +161,27 @@ export interface DateFieldProps extends DateInputProps {
   error?: string;
   /** Extra class on the `Field` (e.g. a screen's 300-px cell). */
   fieldClassName?: string;
+  /**
+   * Shows the error text again as a hover hint on the message (D189). The message is one line cut with an
+   * ellipsis on Milestones, so the hint is where a long text can be read in full. Off by default: other
+   * screens keep their message as it is.
+   */
+  errorTooltip?: boolean;
 }
 
-export function DateField({ label, required, error, fieldClassName, ...input }: DateFieldProps) {
+export function DateField({ label, required, error, fieldClassName, errorTooltip, ...input }: DateFieldProps) {
   const skin = useFieldSkin();
+  const message = error && errorTooltip
+    // `inaccessible`: the message is already announced; "description" would add a hidden copy of the same text.
+    ? <Tooltip content={error} relationship="inaccessible" withArrow><span>{error}</span></Tooltip>
+    : error;
   return (
     <Field
       className={mergeClasses(skin.field, fieldClassName)}
       label={label}
       required={required}
       validationState={error ? "error" : "none"}
-      validationMessage={error}
+      validationMessage={message}
     >
       {/* control-labels-ignore: DateInput is labelled by the DateField call site's name / ariaLabel. */}
       <DateInput {...input} ariaLabel={input.ariaLabel ?? input.name ?? label} invalid={Boolean(error)} />

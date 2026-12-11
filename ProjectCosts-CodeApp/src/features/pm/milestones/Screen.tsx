@@ -503,6 +503,8 @@ export default function MilestonesScreen() {
           label={label}
           required
           error={error}
+          // D189: every date error message also shows its own text as a hover hint.
+          errorTooltip
           value={form.dates[k]}
           format={formatOf(k)}
           locale={locale}
