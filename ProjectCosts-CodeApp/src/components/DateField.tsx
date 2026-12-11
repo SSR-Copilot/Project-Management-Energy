@@ -27,7 +27,7 @@
  * General Data cluster panel with its CalendarAdd button); `DateField` adds the Fluent `Field`.
  */
 import { useCallback, useMemo, type ComponentProps } from "react";
-import { Field, Input, Tooltip, mergeClasses } from "@fluentui/react-components";
+import { Field, Input, Tooltip, makeStyles, mergeClasses } from "@fluentui/react-components";
 import { DatePicker } from "@fluentui/react-datepicker-compat";
 import { CalendarMonthRegular } from "@fluentui/react-icons";
 import { dateOnly } from "@/data/odata";
@@ -162,18 +162,44 @@ export interface DateFieldProps extends DateInputProps {
   /** Extra class on the `Field` (e.g. a screen's 300-px cell). */
   fieldClassName?: string;
   /**
-   * Shows the error text again as a hover hint on the message (D189). The message is one line cut with an
+   * Shows the error text again as a hover hint on the message (D189, D190). The message is one line cut with an
    * ellipsis on Milestones, so the hint is where a long text can be read in full. Off by default: other
-   * screens keep their message as it is.
+   * screens keep their message as it is. The one-line ellipsis then lives on the text itself (see `useHintStyles`).
    */
   errorTooltip?: boolean;
 }
 
+/**
+ * The message with a hover hint (D189, corrected D190). Fluent positions a tooltip with floating-ui, whose `hide`
+ * middleware sets `visibility: hidden` on the tooltip as soon as its trigger counts as clipped. A screen's one-line
+ * message box (`overflow: hidden` + ellipsis, e.g. Milestones) is a clipping ancestor of anything inside it, so a
+ * tooltip on a plain `span` there was created hidden: it showed for a frame at best. Measured on DEV (11 Dec 2026):
+ * `visibility: hidden` for the whole hover. The fix keeps the one-line ellipsis but moves the clip onto the trigger
+ * itself (an element is never its own clipping ancestor) and leaves the message box unclipped (inline style, so no
+ * screen rule can win).
+ */
+const useHintStyles = makeStyles({
+  trigger: {
+    display: "block", minWidth: 0, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+  },
+});
+
+/** Beats any screen's stylesheet rule on `.fui-Field__validationMessage`. */
+const UNCLIPPED_MESSAGE = { style: { overflow: "visible" } } as const;
+
 export function DateField({ label, required, error, fieldClassName, errorTooltip, ...input }: DateFieldProps) {
   const skin = useFieldSkin();
+  const hint = useHintStyles();
   const message = error && errorTooltip
-    // `inaccessible`: the message is already announced; "description" would add a hidden copy of the same text.
-    ? <Tooltip content={error} relationship="inaccessible" withArrow><span>{error}</span></Tooltip>
+    ? {
+      ...UNCLIPPED_MESSAGE,
+      // `inaccessible`: the message is already announced; "description" would add a hidden copy of the same text.
+      children: (
+        <Tooltip content={error} relationship="inaccessible" withArrow>
+          <span className={hint.trigger}>{error}</span>
+        </Tooltip>
+      ),
+    }
     : error;
   return (
     <Field

@@ -72,6 +72,26 @@ describe("DateField", () => {
     expect(onChange).toHaveBeenCalledWith("2026-10-19");
   });
 
+  it("UT-DATEFIELD-006 an error hint keeps its trigger out of any clipping box: the message box is unclipped, the text clips itself (D190)", () => {
+    // jsdom has no layout, so floating-ui's `hide` middleware cannot be run here; this pins the two things that decide it. A
+    // trigger inside an `overflow: hidden` ancestor counts as clipped, and the tooltip then gets `visibility: hidden` (measured
+    // on DEV, 11 Dec 2026). The same case was seen in a real browser: hidden before, visible for the whole hover after.
+    render(<>
+      <DateField label="End" name="dtp_hint" value="2029-01-01" format="LongAbbreviated" error="The date needs to be later." errorTooltip />
+      <DateField label="Plain" name="dtp_plain" value="2029-01-01" format="LongAbbreviated" error="Plain message." />
+    </>, { wrapper });
+    const text = screen.getByText("The date needs to be later.");
+    const box = text.parentElement as HTMLElement;
+    expect(box.className).toContain("fui-Field__validationMessage");
+    expect(box.style.overflow).toBe("visible");
+    expect(getComputedStyle(text).overflow).toBe("hidden");
+    expect(getComputedStyle(text).whiteSpace).toBe("nowrap");
+    // A field without the option is untouched: no inline override, no wrapper span.
+    const plain = screen.getByText("Plain message.");
+    expect(plain.className).toContain("fui-Field__validationMessage");
+    expect(plain.style.overflow).toBe("");
+  });
+
   it("UT-DATEFIELD-004 the standard-assumption pair is a class on the box only while it holds", () => {
     const { rerender } = render(
       <DateField label="COD" name="dtp_cod" value="2030-01-01" format="LongAbbreviated" standard />, { wrapper });
