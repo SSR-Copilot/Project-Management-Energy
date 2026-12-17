@@ -1023,6 +1023,47 @@ describe("ProjectOverviewScreen", () => {
     expect(screen.getByTestId("command-viewTeams")).toBeDisabled();
   });
 
+  /* ── D192: Simulate is hidden where vsb_EnvironmentName is Budgeting ─────────────────── */
+
+  it("UT-OVUI-066 hides Simulate in the Budgeting environment and keeps the other commands", async () => {
+    envVarValues = { vsb_EnvironmentName: "Budgeting" };
+    render(<Harness><ProjectOverviewScreen /></Harness>);
+    await screen.findByText("Contr. Endpoint Testproject");
+    await waitFor(() => expect(screen.getByTestId("command-viewDashboardFunctionality")).toBeInTheDocument());
+    expect(screen.queryByTestId("command-simulateProject")).toBeNull();
+    for (const key of ["addProject", "editProject", "editCosts", "deleteProject"]) {
+      expect(screen.getByTestId(`command-${key}`), key).toBeInTheDocument();
+    }
+  });
+
+  it("UT-OVUI-067 matches Budgeting ignoring letter case and spaces on screen", async () => {
+    envVarValues = { vsb_EnvironmentName: "  BUDGETING " };
+    render(<Harness><ProjectOverviewScreen /></Harness>);
+    await screen.findByText("Contr. Endpoint Testproject");
+    await waitFor(() => expect(screen.getByTestId("command-viewDashboardFunctionality")).toBeInTheDocument());
+    expect(screen.queryByTestId("command-simulateProject")).toBeNull();
+  });
+
+  it("UT-OVUI-068 shows Simulate in another environment, disabled until a project is selected", async () => {
+    envVarValues = { vsb_EnvironmentName: "Dev" };
+    const user = userEvent.setup();
+    render(<Harness><ProjectOverviewScreen /></Harness>);
+    await screen.findByText("Contr. Endpoint Testproject");
+    expect(await screen.findByTestId("command-simulateProject")).toBeDisabled();
+    await selectRow(user);
+    await waitFor(() => expect(screen.getByTestId("command-simulateProject")).toBeEnabled());
+  });
+
+  it("UT-OVUI-069 never shows Simulate while the environment variables are still loading", async () => {
+    envVarValues = { vsb_EnvironmentName: "Budgeting" };
+    render(<Harness><ProjectOverviewScreen /></Harness>);
+    // The first paint of the command bar: the variables are not answered yet, so the button is not offered, and it stays away.
+    expect(screen.queryByTestId("command-simulateProject")).toBeNull();
+    await screen.findByText("Contr. Endpoint Testproject");
+    await waitFor(() => expect(screen.getByTestId("command-viewDashboardFunctionality")).toBeInTheDocument());
+    expect(screen.queryByTestId("command-simulateProject")).toBeNull();
+  });
+
   /* ───────────────────────────────────────────────────────────── the pager */
 
   it("UT-OVUI-036 hides the pager entirely for a single page of results", async () => {

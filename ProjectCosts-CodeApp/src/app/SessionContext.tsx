@@ -29,6 +29,12 @@ import { projectManagementAppUrl } from "./navigation";
 export interface AppSession {
   session?: Session;
   envVars: EnvVars;
+  /**
+   * True once the environment variables have been answered, with values or with an error. They load in the background
+   * (D119), so until then `envVars` is empty and "the variable is not set" cannot be told from "not read yet": a screen
+   * that hides something by an environment value waits for this.
+   */
+  envVarsReady: boolean;
   project?: ProjectContext;
   /** Undefined when the app was opened without a `projectId` deep-link parameter. */
   projectId?: string;
@@ -130,6 +136,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return {
       session: sessionQuery.data,
       envVars,
+      envVarsReady: envQuery.isSuccess || envQuery.isError,
       project: projectQuery.data ?? undefined,
       projectId,
       projectIdInvalid: needsProject && projectLink.status === "invalid",
@@ -152,7 +159,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [
     sessionQuery.data, sessionQuery.isLoading, sessionQuery.error,
-    envQuery.data, envQuery.isLoading, envQuery.error,
+    envQuery.data, envQuery.isLoading, envQuery.isSuccess, envQuery.isError, envQuery.error,
     projectQuery.data, projectQuery.isLoading, projectQuery.isSuccess, projectQuery.error,
     projectId, projectLink.status, needsProject,
   ]);

@@ -529,6 +529,35 @@ export interface CommandBarContext {
   /** `RecordInfo(record, EditPermission)` — per record, from the server. */
   canEditSelected: boolean;
   userMail: string | null;
+  /** `vsb_EnvironmentName` as the environment variable holds it (`gblEnvironmentName` in the canvas). */
+  environmentName: string | null | undefined;
+  /** The environment variables have been answered (`useSession().envVarsReady`). */
+  environmentKnown: boolean;
+}
+
+/** The `vsb_EnvironmentName` value of the Budgeting environment, where Simulate is not offered (D192). */
+export const BUDGETING_ENVIRONMENT = "Budgeting";
+
+/**
+ * `vsb_EnvironmentName` = `Budgeting`, ignoring letter case and surrounding spaces (as Power Fx's `=` on text and the
+ * Production console gate, D164, both do).
+ */
+export function isBudgetingEnvironment(name: string | null | undefined): boolean {
+  return (name ?? "").trim().toLowerCase() === BUDGETING_ENVIRONMENT.toLowerCase();
+}
+
+/**
+ * Whether Simulate is on the command bar. DIVERGENCE (product owner, 17 Dec 2026, D192): the canvas shows it to everyone
+ * (`ItemVisible: true`, the live formula, see below); the code app also hides it where `vsb_EnvironmentName` is `Budgeting`.
+ * The two conditions are ANDed: the canvas condition (`true`) stays, and the environment must not be Budgeting.
+ *
+ * The variable loads in the background, so until it has been answered the button is HIDDEN: a Budgeting user never sees it
+ * flash or click it. If the read fails there is no environment name and the button shows (a failed read must not take
+ * Simulate away everywhere).
+ */
+export function simulateVisible(args: { environmentName: string | null | undefined; environmentKnown: boolean }): boolean {
+  const canvasVisible = true; // `ItemVisible: true` — the live canvas formula
+  return canvasVisible && args.environmentKnown && !isBudgetingEnvironment(args.environmentName);
 }
 
 /**
@@ -541,7 +570,7 @@ export interface CommandBarContext {
  */
 export function commandBarState(ctx: CommandBarContext): Record<CommandKey, CommandState> {
   const {
-    selected, canCreate, canEditSelected,
+    selected, canCreate, canEditSelected, environmentName, environmentKnown,
   } = ctx;
 
   const has = Boolean(selected);
@@ -583,7 +612,11 @@ export function commandBarState(ctx: CommandBarContext): Record<CommandKey, Comm
     // `ItemVisible: true` and `ItemEnabled: Not(IsBlank(locDetailsListRowKey))` — the LIVE
     // formulas; the allow-list/permission/cluster-order checks beside them are commented out
     // in the canvas source. The real validation runs at launch time: see `simulateGate`.
-    st("simulateProject", true, has, "Simulate", "Play", SELECT_FIRST),
+    // Visibility also needs the environment not to be Budgeting (D192): see `simulateVisible`.
+    st(
+      "simulateProject", simulateVisible({ environmentName, environmentKnown }), has,
+      "Simulate", "Play", SELECT_FIRST,
+    ),
     st(
       "viewSharepoint", isCroatia, has && bothSpoUrls,
       "View Sharepoint Site", "View",

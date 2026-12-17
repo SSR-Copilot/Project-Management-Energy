@@ -6,6 +6,7 @@ import {
   buildProjectFilter, applyFilterPatch, isFilterActive, clearIconState,
   resolveSortColumn, nextSortState, toProjectRow, formatCapacity, formatGridDate,
   costModuleLock, isCostModuleLocked, commandBarState, simulateGate, SIMULATE_MSG,
+  isBudgetingEnvironment, simulateVisible,
   totalPages, clampPage, pagerLabels, parseCriteria, serialiseCriteria, filterPeople,
   COST_LOCK, DELETE_DIALOG, SPO_MSG, applyOptimisticDelete, deleteMessages,
   deleteMessagesCanvasParity, isPagerVisible, isOpenableUrl, filterListLoadMessages,
@@ -437,6 +438,7 @@ describe("commandBarState", () => {
   const base = {
     selected, canCreate: true, canEditSelected: true,
     userMail: "nobody@vsb.energy",
+    environmentName: "Dev" as string | null | undefined, environmentKnown: true,
   };
 
   it("UT-OV-046 disables the six selection commands with nothing selected", () => {
@@ -495,6 +497,47 @@ describe("commandBarState", () => {
     });
     expect(s.simulateProject.enabled).toBe(true);
     expect(commandBarState({ ...base, selected: null }).simulateProject.enabled).toBe(false);
+  });
+
+  // D192 (17 Dec 2026): Simulate is also hidden where `vsb_EnvironmentName` is `Budgeting`. The canvas condition (always visible)
+  // is ANDed with it, so everything UT-OV-051 / 052 pin still holds.
+  it("UT-OV-101 matches Budgeting ignoring letter case and surrounding spaces", () => {
+    for (const name of ["Budgeting", "budgeting", "BUDGETING", "  Budgeting ", "\tBudgeting\n"]) {
+      expect(isBudgetingEnvironment(name), name).toBe(true);
+    }
+    for (const name of ["Dev", "Prod", "QA", "Budget", "Budgeting2", "", "   ", null, undefined]) {
+      expect(isBudgetingEnvironment(name), String(name)).toBe(false);
+    }
+  });
+
+  it("UT-OV-102 hides Simulate in the Budgeting environment, whatever is selected", () => {
+    const budgeting = { ...base, environmentName: "Budgeting" };
+    expect(commandBarState(budgeting).simulateProject.visible).toBe(false);
+    expect(commandBarState({ ...budgeting, selected: null }).simulateProject.visible).toBe(false);
+    expect(commandBarState({ ...base, environmentName: " budgeting " }).simulateProject.visible).toBe(false);
+  });
+
+  it("UT-OV-103 still shows Simulate in every other environment and when no name is set or the read failed", () => {
+    for (const name of ["Dev", "Nightly", "QA", "Hotfix", "Prod", "", null, undefined]) {
+      expect(commandBarState({ ...base, environmentName: name }).simulateProject.visible, String(name)).toBe(true);
+    }
+  });
+
+  it("UT-OV-104 holds Simulate back until the environment variables have been read", () => {
+    expect(commandBarState({ ...base, environmentName: undefined, environmentKnown: false }).simulateProject.visible).toBe(false);
+    expect(commandBarState({ ...base, environmentName: "Budgeting", environmentKnown: false }).simulateProject.visible).toBe(false);
+    expect(simulateVisible({ environmentName: "Dev", environmentKnown: false })).toBe(false);
+    expect(simulateVisible({ environmentName: "Dev", environmentKnown: true })).toBe(true);
+  });
+
+  it("UT-OV-105 keeps the other Simulate rules in Budgeting: enablement is unchanged and no other command is hidden", () => {
+    const dev = commandBarState(base);
+    const bud = commandBarState({ ...base, environmentName: "Budgeting" });
+    expect(bud.simulateProject.enabled).toBe(dev.simulateProject.enabled);
+    expect(bud.simulateProject.label).toBe("Simulate");
+    for (const key of Object.keys(dev) as (keyof typeof dev)[]) {
+      if (key !== "simulateProject") expect(bud[key], key).toEqual(dev[key]);
+    }
   });
 
   it("UT-OV-053 shows SharePoint and Teams for Croatia only", () => {

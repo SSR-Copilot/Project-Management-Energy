@@ -526,7 +526,7 @@ const COMMAND_ICON: Record<string, Command["icon"]> = {
 
 export default function ProjectOverviewScreen() {
   const styles = useStyles();
-  const { session, envVars, locale } = useSession();
+  const { session, envVars, envVarsReady, locale } = useSession();
   const { criteria, setFilter, clearFilter, setSort, setPage } = useCriteria();
 
   const navigate = useNavigate();
@@ -617,8 +617,11 @@ export default function ProjectOverviewScreen() {
         canCreate: true,
         canEditSelected: true,
         userMail: session?.userPrincipalName ?? null,
+        // D192: Simulate is hidden where `vsb_EnvironmentName` is `Budgeting`, and until that variable has been read.
+        environmentName: envVars.vsb_EnvironmentName,
+        environmentKnown: envVarsReady,
       }),
-    [selectedForGates, session?.userPrincipalName],
+    [selectedForGates, session?.userPrincipalName, envVars.vsb_EnvironmentName, envVarsReady],
   );
 
   const commands = useMemo<Command[]>(() => {
