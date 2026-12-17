@@ -48,7 +48,7 @@ import {
   requestChecklistApproval, requestGateApproval,
 } from "@/data/flows";
 import {
-  countClusterChecklistRows, existingTrackingIds, listChecklistApprovalSettings, listChecklistGates, listChecklistProjectStates,
+  countClusterChecklistRows, existingTrackingIds, listApprovalResponderMails, listChecklistApprovalSettings, listChecklistGates, listChecklistProjectStates,
   listChecklistTrackings, listClusterChecklist, listClusterCopyProbe, listClusterTemplates, listHistory, loadChecklistProject,
   readClusterTask, readClusterTracking,
   type HistoryEntry,
@@ -106,6 +106,8 @@ export const TABLES: readonly string[] = [
   ES_PROCESS.projectDefaultApprovals,
   ES_PROCESS.checkListDefaultApprovals,
   ES.checklistCountryAndTechnologies,
+  // Bug 15632: read only, for the clock alarm's Pending hint.
+  ES_PROCESS.approvalResponses,
 ];
 
 /**
@@ -237,6 +239,29 @@ export function useChecklistApprovalSettings(
     ...(checklistPerf().quietFocus ? { refetchOnWindowFocus: false as const } : {}),
   });
   return out(q, NONE as ChecklistApprovalSetting[]);
+}
+
+const NO_RESPONDERS: Readonly<Record<string, readonly string[]>> = {};
+
+/**
+ * Bug 15632: the mails of the people who have already answered each pending approval (`Approval Responses`), by approval id.
+ * They only leave those people out of the clock alarm's "Pending" hint. One small read per waiting approval, and none when no
+ * clock shows. An approval whose read failed is simply missing from the answer (the hint then lists every approver); the read
+ * traces its own error. The query is working data (the global 30 s default, refetched on focus), as the canvas reads it afresh.
+ */
+export function useApprovalResponders(
+  projectId: string | undefined,
+  approvalIds: readonly string[],
+): Readonly<Record<string, readonly string[]>> {
+  const q = useQuery({
+    queryKey: qk.checklist(projectId ?? "", "responders", ...approvalIds),
+    queryFn: async () => {
+      const settled = await Promise.allSettled(approvalIds.map(async (id) => [id, await listApprovalResponderMails(id)] as const));
+      return Object.fromEntries(settled.flatMap((s) => (s.status === "fulfilled" ? [s.value] : [])));
+    },
+    enabled: Boolean(projectId) && approvalIds.length > 0,
+  });
+  return q.data ?? NO_RESPONDERS;
 }
 
 /** The panel history for `historyDescriptor(panel)`. */

@@ -487,6 +487,10 @@
           "entitySetName": "Environment",
           "logicalName": "environment_39a902ba",
           "isHidden": false
+        },
+        "approvalresponses": {
+          "entitySetName": "msdyn_flow_approvalresponses",
+          "logicalName": "msdyn_flow_approvalresponse"
         }
       },
       "environmentVariableName": ""

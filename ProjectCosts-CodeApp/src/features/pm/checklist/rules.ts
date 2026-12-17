@@ -2856,10 +2856,14 @@ export function stepStateLabel(tracking: TrackingRow | null, index: number): str
  * CU-2 (NEW TEXT, D127 §12): what a stepper card says besides its name, for `aria-describedby`: its state, then its gate
  * (who will be asked), one line per person joined with commas. The card's aria-label stays the step name (rule 16).
  */
-export function stepCardDescription(stateLabel: string, gateTooltip: string | null): string {
+export function stepCardDescription(stateLabel: string, gateTooltip: string | null, pendingTooltip: string | null = null): string {
   const parts = [stateLabel || "Not started"];
-  const gate = (gateTooltip ?? "").split(/[\r\n]+/).filter(Boolean).join(", ");
+  const oneLine = (text: string | null) => (text ?? "").split(/[\r\n]+/).filter(Boolean).join(", ");
+  const gate = oneLine(gateTooltip);
   if (gate) parts.push(gate);
+  // Bug 15632: the clock alarm's "Pending: …" hover text, for people who cannot hover.
+  const pending = oneLine(pendingTooltip);
+  if (pending) parts.push(pending);
   return parts.join(". ");
 }
 
@@ -2906,6 +2910,16 @@ const GATE_RAN_STATES: number[] = [
   ACS.completed, ACS.rejected, ACS.requestCanceled, ACS.canceling, ACS.abandoned, ACS.inactive,
 ];
 
+/** `Table(ParseJSON('Last Triggered Approval Personas'))` — the snapshot's rows; unreadable or blank text gives no rows. */
+function personaSnapshotRows(snapshot: string | null | undefined): Record<string, unknown>[] {
+  const text = (snapshot ?? "").trim();
+  if (!text) return [];
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
+  } catch { return []; }
+}
+
 /**
  * `circ_State_Card_Gate_Approval_ToolTip.Tooltip` — once the gate ran (a flow id, or a final /
  * canceled state) the tracking's `Last Triggered Approval Personas` snapshot and mode; otherwise
@@ -2917,11 +2931,7 @@ export function gatePersonaTooltip(gate: GateSetting | null, tracking: TrackingR
   const ran = !isBlank(tracking?.flowRunId) || !isBlank(tracking?.flowApprovalId)
     || GATE_RAN_STATES.includes(tracking?.approvalClusterState ?? -1);
   if (snapshot && ran) {
-    let rows: Record<string, unknown>[] = [];
-    try {
-      const parsed: unknown = JSON.parse(snapshot);
-      rows = Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
-    } catch { rows = []; }
+    const rows = personaSnapshotRows(snapshot);
     const field = (k: string) => rows
       .map((r) => (r?.[k] === undefined || r?.[k] === null ? "" : String(r[k])))
       .filter(Boolean).join("\r") || "None";
@@ -2936,6 +2946,60 @@ export function gatePersonaTooltip(gate: GateSetting | null, tracking: TrackingR
     contributors: personaJoin(gate.defaultContributors),
     notifications: personaJoin(gate.defaultNotifications),
   });
+}
+
+/**
+ * The words of the pending-approval hint, verbatim from `circ_State_Card_Gate_Approval_ToolTip_1.Tooltip`
+ * (`Components/cmp_Project_States.pa.yaml`, the live formula, not the commented-out one above it).
+ */
+export const PENDING_TIP = {
+  /** `$"Pending:{Char(13) & Char(13) & …}"` */
+  pending: "Pending:",
+  /** `"Portfolio Manager:" & Char(13) & varPortfolioManager & Char(13) & Char(13)` */
+  portfolioManager: "Portfolio Manager:",
+  /** `Approvers:{Char(13)}{Concat(…)}` */
+  approvers: "Approvers:",
+} as const;
+
+/** The mails of one text, compared the Power Fx way: case-insensitive, outer blanks ignored. */
+const mailKey = (mail: string): string => mail.trim().toLowerCase();
+
+/**
+ * `circ_State_Card_Gate_Approval_ToolTip_1.Tooltip` (`cmp_Project_States`) — the hover text of the clock alarm
+ * (`btn_clockAlarm_Icon`) that shows while an approval waits (`stepClockVisible`). Bug 15632: the code app drew the clock
+ * and never ported this overlay, so hovering it showed nothing.
+ *
+ * Canvas (live formula):
+ *   If(Gate mode <> 'Only Notifications',
+ *     $"Pending:{CR & CR & If(step = Portfolio Manager, "Portfolio Manager:" & CR & pm & CR & CR)}Approvers:{CR}{
+ *       Concat(Filter(approvers, IsBlank(LookUp(responses, AzureObjId = Mail))), Mail, CR)}")
+ * - `pm` is the snapshot's `PortfolioManager` rows joined with CR, "None" when blank.
+ * - `approvers` are the snapshot's `Approvers` (one CR-separated text per row, the canvas Concat has no separator),
+ *   split on CR and trimmed.
+ * - `responses` are the Approval Responses of the tracking's `FlowApprovalId`, `AzureObjId` the responder's primary mail:
+ *   whoever has answered is no longer pending. `responderMails` carries those mails.
+ *
+ * `responderMails === null` means the answers are not known (not read yet, or the read failed): the whole approver list is
+ * shown, rather than no hint (a person who already answered may then still be listed; the failure is traced by the read).
+ * Returns null where the canvas shows no tooltip (an Only Notifications gate).
+ */
+export function pendingApprovalTooltip(args: {
+  gate: GateSetting | null;
+  tracking: TrackingRow | null;
+  responderMails: readonly string[] | null;
+}): string | null {
+  const { gate, tracking, responderMails } = args;
+  if (gate?.approvalMode === MODE.onlyNotifications) return null;
+  const rows = personaSnapshotRows(tracking?.lastTriggeredApprovalPersonas);
+  const text = (k: string) => rows.map((r) => (r?.[k] === undefined || r?.[k] === null ? "" : String(r[k])));
+  const portfolioManager = text("PortfolioManager").filter(Boolean).join("\r") || "None";
+  const answered = new Set((responderMails ?? []).map(mailKey));
+  const pending = text("Approvers").join("").split("\r").map((m) => m.trim())
+    .filter((m) => m !== "" && !answered.has(mailKey(m)));
+  const cr = "\r";
+  const pmBlock = tracking?.clusterStepState === STEP.portfolioManager
+    ? `${PENDING_TIP.portfolioManager}${cr}${portfolioManager}${cr}${cr}` : "";
+  return `${PENDING_TIP.pending}${cr}${cr}${pmBlock}${PENDING_TIP.approvers}${cr}${pending.join(cr)}`;
 }
 
 /**

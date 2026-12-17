@@ -140,6 +140,13 @@ export const dataSourcesInfo = {
       }
     }
   },
+  "msdyn_flow_approvalresponses": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "msdyn_flow_approvalresponseid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
   "office365users": {
     "tableId": "",
     "version": "",

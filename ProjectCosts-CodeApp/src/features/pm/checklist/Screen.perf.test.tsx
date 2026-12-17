@@ -60,6 +60,8 @@ vi.mock("./hooks", () => ({
   useClusterChecklist: () => ok(ROWS),
   useChecklistApprovalSettings: () => ok(SETTINGS),
   useHistory: () => ok(EMPTY),
+  // Bug 15632: nobody has answered; one stable object, as the real hook returns while nothing changed.
+  useApprovalResponders: (() => { const none = {}; return () => none; })(),
   useChecklistOrchestration: () => ({ restart: () => {} }),
   useChecklistWrites: () => ({
     progress: null, error: null, success: null, clear: () => {}, backfill: vi.fn(), prepareCluster: vi.fn(), patchRow: vi.fn(),

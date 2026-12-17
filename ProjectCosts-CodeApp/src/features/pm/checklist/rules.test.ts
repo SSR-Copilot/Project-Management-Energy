@@ -43,8 +43,8 @@ import { toChecklistProject, toTrackingRow, toChecklistRow } from "@/data/checkl
 import {
   backfillNeeded, checklistHtmlTable, checklistPersonaTooltip, checklistTitleTooltip,
   commentBlockVisible, commentPatch, gatePersonaTooltip, gateSourceClusterNo, MSG, needsTemplates, nextClusterTooltip,
-  parseNoteHtml, planChecklistRowPatch, planPrepareCluster, rowActionKind, rowApproval, rowCompleteHighlighted,
-  rowHasNote, sequenceStates, showRequestApprovalCanvasParity, stepClockVisible, stepDescriptionLines, stepGateIcon,
+  parseNoteHtml, pendingApprovalTooltip, planChecklistRowPatch, planPrepareCluster, rowActionKind, rowApproval, rowCompleteHighlighted,
+  rowHasNote, sequenceStates, showRequestApprovalCanvasParity, stepCardDescription, stepClockVisible, stepDescriptionLines, stepGateIcon,
   stepGateVisible, stepStateLabel, taskTableRows, terminalStates, toYmd, truncateHolding, ymdToLocalIso,
   approvalDueDateDefault, TASK_TABLE_HEADERS,
 } from "./rules";
@@ -1587,6 +1587,60 @@ describe("UT-CHKLST D29 — the stepper and the tooltips", () => {
     expect(gatePersonaTooltip(gate(), ran)).toBe("Approvers:\rold@x\r\rNotifications:\rNone");
     expect(checklistPersonaTooltip(setting({ approvalMode: MODE.onlyNotifications }), true)).toBe("Notifications:\rNone");
     expect(checklistPersonaTooltip(setting(), false)).toBeNull();
+  });
+
+  describe("Bug 15632 — the clock alarm's Pending hint (`circ_State_Card_Gate_Approval_ToolTip_1`)", () => {
+    const personas = (o: Record<string, string> = {}) => JSON.stringify([{
+      PortfolioManager: "sehoon.chang@vsb.energy", Approvers: "patrik.barth@vsb.energy",
+      Contributors: "None", Notifications: "None", ...o,
+    }]);
+    const waiting = (o: Partial<TrackingRow> = {}) => tracking({
+      approvalClusterState: ACS.inProgress, clusterStepState: CHOICE_PROCESS.clusterStepState.portfolioManager,
+      flowRunId: "run", flowApprovalId: "ap-1", lastTriggeredApprovalPersonas: personas(), ...o,
+    });
+
+    it("UT-CHKLST-093 the reported case: the Portfolio Manager step lists the Portfolio Manager, then the approvers", () => {
+      // The canvas screenshot of the bug: "Pending:", the Portfolio Manager, the approver.
+      expect(pendingApprovalTooltip({ gate: gate(), tracking: waiting(), responderMails: [] })).toBe(
+        "Pending:\r\rPortfolio Manager:\rsehoon.chang@vsb.energy\r\rApprovers:\rpatrik.barth@vsb.energy");
+    });
+
+    it("UT-CHKLST-094 the Approvals step leaves the Portfolio Manager out, and an approver who answered is no longer pending", () => {
+      const approvals = waiting({
+        clusterStepState: CHOICE_PROCESS.clusterStepState.approvals,
+        lastTriggeredApprovalPersonas: personas({ Approvers: "a@vsb.energy\rb@vsb.energy\rc@vsb.energy" }),
+      });
+      expect(pendingApprovalTooltip({ gate: gate(), tracking: approvals, responderMails: ["B@VSB.energy "] }))
+        .toBe("Pending:\r\rApprovers:\ra@vsb.energy\rc@vsb.energy");
+      // Everyone answered: the heading stays with nothing under it, as the canvas draws it.
+      expect(pendingApprovalTooltip({ gate: gate(), tracking: approvals, responderMails: ["a@vsb.energy", "b@vsb.energy", "c@vsb.energy"] }))
+        .toBe("Pending:\r\rApprovers:\r");
+    });
+
+    it("UT-CHKLST-095 no hint for an Only Notifications gate; any other mode (or no gate row) shows it", () => {
+      expect(pendingApprovalTooltip({ gate: gate({ approvalMode: MODE.onlyNotifications }), tracking: waiting(), responderMails: [] })).toBeNull();
+      expect(pendingApprovalTooltip({ gate: gate({ approvalMode: MODE.localApproval }), tracking: waiting(), responderMails: [] })).not.toBeNull();
+      expect(pendingApprovalTooltip({ gate: null, tracking: waiting(), responderMails: [] })).not.toBeNull();
+    });
+
+    it("UT-CHKLST-096 answers not known (null): every approver is listed rather than no hint", () => {
+      expect(pendingApprovalTooltip({ gate: gate(), tracking: waiting(), responderMails: null }))
+        .toBe(pendingApprovalTooltip({ gate: gate(), tracking: waiting(), responderMails: [] }));
+    });
+
+    it("UT-CHKLST-097 an unreadable or blank snapshot gives 'None' for the Portfolio Manager and no approvers, never a throw", () => {
+      for (const snapshot of [null, "", "not json", "{}"]) {
+        expect(pendingApprovalTooltip({ gate: gate(), tracking: waiting({ lastTriggeredApprovalPersonas: snapshot }), responderMails: [] }))
+          .toBe("Pending:\r\rPortfolio Manager:\rNone\r\rApprovers:\r");
+      }
+    });
+
+    it("UT-CHKLST-098 the card's hidden description carries the pending text for people who cannot hover", () => {
+      const text = pendingApprovalTooltip({ gate: gate(), tracking: waiting(), responderMails: [] });
+      expect(stepCardDescription("In Progress", null, text))
+        .toBe("In Progress. Pending:, Portfolio Manager:, sehoon.chang@vsb.energy, Approvers:, patrik.barth@vsb.energy");
+      expect(stepCardDescription("In Progress", null)).toBe("In Progress");
+    });
   });
 
   it("UT-CHKLST-071 the next-cluster tooltip's four arms", () => {

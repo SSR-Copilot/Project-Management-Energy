@@ -73,6 +73,9 @@ const state = vi.hoisted(() => ({
   requestApproval: vi.fn(async (_r: unknown) => [] as string[]),
   cancelGateApproval: vi.fn(async (_r: unknown) => [] as string[]),
   cancelChecklistApproval: vi.fn(async (_r: unknown) => [] as string[]),
+  /** Bug 15632: the mails of the people who already answered each approval, and the approval ids the screen asked for. */
+  responders: {} as Record<string, string[]>,
+  respondersAsked: [] as string[][],
 }));
 
 vi.mock("@/app/SessionContext", () => ({
@@ -91,6 +94,10 @@ vi.mock("./hooks", () => ({
   useClusterChecklist: () => ({ ...ok(state.rows), ...state.checklistMeta }),
   useChecklistApprovalSettings: () => ({ ...ok(state.settings), ...state.settingsMeta }),
   useHistory: () => ({ ...ok([]), error: state.historyError }),
+  useApprovalResponders: (_projectId: unknown, ids: readonly string[]) => {
+    if (ids.length > 0) state.respondersAsked.push([...ids]);
+    return state.responders;
+  },
   useChecklistOrchestration: () => ({ restart: () => {} }),
   useChecklistWrites: () => ({
     progress: state.progress, error: state.writeError, success: null, clear: () => {},
@@ -135,6 +142,8 @@ afterEach(() => {
   state.checklistMeta = {};
   state.settingsMeta = {};
   state.historyError = undefined;
+  state.responders = {};
+  state.respondersAsked = [];
   state.refresh.mockClear();
 });
 
@@ -604,6 +613,64 @@ describe("Project General CheckList Screen (connected)", () => {
     const refresh = screen.getByTestId("but_Project_States_CheckList_Refresh");
     const stepper = screen.getByTestId("cmp_CheckList_Project_States");
     expect(refresh.compareDocumentPosition(stepper) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  describe("Bug 15632 — the clock alarm on a waiting approval", () => {
+    const personas = JSON.stringify([{
+      PortfolioManager: "pm@vsb.energy", Approvers: "a@vsb.energy\rb@vsb.energy\rc@vsb.energy", Contributors: "None", Notifications: "None",
+    }]);
+    const gate: GateSetting = {
+      id: "g2", clusterStateId: "ps-2", approvalMode: MODE.formalApproval, gateActive: true, portfolioManagerId: null,
+      portfolioManagerMail: "pm@vsb.energy", defaultApprovals: null, defaultContributors: null, defaultNotifications: null,
+    };
+    const waitingTrackings = (over: Partial<TrackingRow> = {}) => [
+      trackingRow(0, ACS.completed), trackingRow(1, ACS.completed),
+      trackingRow(2, ACS.inProgress, {
+        flowRunId: "run-1", flowApprovalId: "ap-1", approvalComment: "Ready",
+        clusterStepState: CHOICE_PROCESS.clusterStepState.approvals, lastTriggeredApprovalPersonas: personas, ...over,
+      }),
+    ];
+    const hover = (el: Element) => { fireEvent.pointerEnter(el); fireEvent.mouseEnter(el); };
+
+    it("UT-CHKLST-946 hovering the clock shows the canvas 'Pending' hint without the person who already answered; a click on it still selects the cluster", async () => {
+      state.responders = { "ap-1": ["B@vsb.energy"] };
+      renderScreen({ trackings: waitingTrackings(), gates: [gate] });
+      // Only the waiting approval is asked about, once; the other cards have no clock.
+      expect(state.respondersAsked.at(-1)).toEqual(["ap-1"]);
+      expect(screen.queryByTestId("cmp_CheckList_Project_States-clock-ps-0")).toBeNull();
+      const clock = screen.getByTestId("cmp_CheckList_Project_States-clock-ps-2");
+      hover(clock);
+      const tip = await screen.findByRole("tooltip");
+      expect(tip.textContent).toBe("Pending:\n\nApprovers:\na@vsb.energy\nc@vsb.energy");
+      // The clock takes the pointer now (it had `pointer-events: none`), and the card below still gets its click.
+      expect(getComputedStyle(clock).pointerEvents).not.toBe("none");
+      fireEvent.click(clock);
+      expect(screen.getByTestId("cmp_CheckList_Project_States-ps-2").getAttribute("aria-pressed")).toBe("true");
+    });
+
+    it("UT-CHKLST-947 the Portfolio Manager step names the Portfolio Manager first; the same text is in the card's hidden description", async () => {
+      renderScreen({
+        trackings: waitingTrackings({ clusterStepState: CHOICE_PROCESS.clusterStepState.portfolioManager }), gates: [gate],
+      });
+      hover(screen.getByTestId("cmp_CheckList_Project_States-clock-ps-2"));
+      const tip = await screen.findByRole("tooltip");
+      expect(tip.textContent).toBe("Pending:\n\nPortfolio Manager:\npm@vsb.energy\n\nApprovers:\na@vsb.energy\nb@vsb.energy\nc@vsb.energy");
+      const describedBy = screen.getByTestId("cmp_CheckList_Project_States-ps-2").getAttribute("aria-describedby")!;
+      expect(document.getElementById(describedBy)!.textContent).toContain("Pending:, Portfolio Manager:, pm@vsb.energy, Approvers:");
+    });
+
+    it("UT-CHKLST-948 an Only Notifications gate has a clock but no hint (the canvas formula returns blank)", () => {
+      renderScreen({ trackings: waitingTrackings(), gates: [{ ...gate, approvalMode: MODE.onlyNotifications }] });
+      const clock = screen.getByTestId("cmp_CheckList_Project_States-clock-ps-2");
+      hover(clock);
+      expect(screen.queryByRole("tooltip")).toBeNull();
+    });
+
+    it("UT-CHKLST-949 no approval waiting, no clock and no read of who answered", () => {
+      renderScreen({ trackings: [trackingRow(0, ACS.inProgress)] });
+      expect(document.querySelector("[data-testid^='cmp_CheckList_Project_States-clock-']")).toBeNull();
+      expect(state.respondersAsked).toEqual([]);
+    });
   });
 
   it("UT-CHKLST-936 C10 (CU-15): the change-cluster panel's ✕ hint says Cancel, not the canvas copy-paste name 'Home'", async () => {

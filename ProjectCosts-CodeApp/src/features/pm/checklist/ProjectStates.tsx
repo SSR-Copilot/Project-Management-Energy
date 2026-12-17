@@ -144,9 +144,11 @@ const useStyles = makeStyles({
   state: { marginTop: "3px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "4px", fontSize: "12px", minHeight: "16px", color: LABEL_COLOR },
   // `btn_clockAlarm_Icon`: 32 wide at `X: =con_State_Card_Gate.X`, `Y: =40` (under the gate), `RGBA(125, 125, 125)`, outline.
   // The gate sits 10 px (its line) from the card's right edge and is 30 / 32 wide, so a 32 wide clock starts at its left edge.
+  // Bug 15632: it takes the pointer (it had `pointerEvents: "none"`), so the hover reaches the Pending tooltip; a click on it still
+  // bubbles to the card, which selects the cluster as before.
   clock: {
     position: "absolute", top: "40px", right: "8px", width: "32px", height: "32px", display: "flex",
-    alignItems: "center", justifyContent: "center", color: "rgb(125, 125, 125)", fontSize: "20px", pointerEvents: "none",
+    alignItems: "center", justifyContent: "center", color: "rgb(125, 125, 125)", fontSize: "20px",
   },
   preLine: { whiteSpace: "pre-line" },
 
@@ -265,6 +267,11 @@ export interface ProjectStateStep {
   } | null;
   /** `btn_clockAlarm_Icon.Visible` — `stepClockVisible`. */
   clock: boolean;
+  /**
+   * Bug 15632: `circ_State_Card_Gate_Approval_ToolTip_1.Tooltip` — the "Pending: …" hover text of the clock (`Char(13)` line
+   * breaks), decided by `pendingApprovalTooltip`; null shows no tooltip (an Only Notifications gate).
+   */
+  clockTooltip: string | null;
 }
 
 export interface ProjectStatesProps {
@@ -308,7 +315,7 @@ export const ProjectStates = memo(function ProjectStates({ steps, onSelect, sele
       {/* CU-2: one description per card, outside the stepper so its children stay the cards. */}
       <div hidden>
         {steps.map((step) => (
-          <span key={step.id} id={`cmp_CheckList_Project_States-desc-${step.id}`}>{stepCardDescription(step.stateLabel, step.gate?.tooltip ?? null)}</span>
+          <span key={step.id} id={`cmp_CheckList_Project_States-desc-${step.id}`}>{stepCardDescription(step.stateLabel, step.gate?.tooltip ?? null, step.clockTooltip)}</span>
         ))}
       </div>
       <div className={mergeClasses(s.stepper, steps.length === 0 && s.stepperEmpty)} data-testid="cmp_CheckList_Project_States">
@@ -370,7 +377,21 @@ export const ProjectStates = memo(function ProjectStates({ steps, onSelect, sele
               <span className={mergeClasses(s.state, step.gate !== null && s.stateGate)}>
                 <span title={step.stateLabel || undefined}>{step.stateLabel}</span>
               </span>
-              {step.clock ? <span className={s.clock} aria-hidden="true"><ClockAlarmRegular /></span> : null}
+              {step.clock ? (
+                // Bug 15632: the canvas puts `circ_State_Card_Gate_Approval_ToolTip_1` (a transparent circle with this Tooltip)
+                // over `btn_clockAlarm_Icon`; here the icon itself is the hover target, like the gate icon beside it. The same
+                // text is already in the card's hidden description (`stepCardDescription`), so the tooltip adds no second copy.
+                <Tooltip
+                  content={{ children: lines(step.clockTooltip), className: s.gateTip }}
+                  relationship="inaccessible"
+                  positioning="below-start"
+                  visible={step.clockTooltip ? undefined : false}
+                >
+                  <span className={s.clock} data-testid={`cmp_CheckList_Project_States-clock-${step.id}`}>
+                    <ClockAlarmRegular aria-hidden />
+                  </span>
+                </Tooltip>
+              ) : null}
             </Button>
           );
         })}

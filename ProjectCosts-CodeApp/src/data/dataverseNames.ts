@@ -144,6 +144,8 @@ export const ES_PROCESS = {
   checkListDefaultApprovals: "vsb_checklistdefaultapprovalses",
   /** `Project Checklist Tracking Note` — the per-checklist audit note. */
   projectChecklistTrackingNotes: "vsb_projectchecklisttrackingnotes",
+  /** `Approval Responses` — the Power Automate Approvals table `msdyn_flow_approvalresponse` (read only; bug 15632). */
+  approvalResponses: "msdyn_flow_approvalresponses",
 } as const;
 
 export const CHOICE_PROCESS = {

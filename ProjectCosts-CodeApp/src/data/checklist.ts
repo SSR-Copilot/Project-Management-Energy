@@ -21,6 +21,8 @@ import { Vsb_projectdefaultchecklistsesService } from "@/generated/services/Vsb_
 import { Vsb_projectdefaultapprovalsesService } from "@/generated/services/Vsb_projectdefaultapprovalsesService";
 import { Vsb_projectstatetrackingnotesService } from "@/generated/services/Vsb_projectstatetrackingnotesService";
 import { Vsb_projectchecklisttrackingnotesService } from "@/generated/services/Vsb_projectchecklisttrackingnotesService";
+import { Msdyn_flow_approvalresponsesService } from "@/generated/services/Msdyn_flow_approvalresponsesService";
+import { SystemusersService } from "@/generated/services/SystemusersService";
 import { PROJECT_COL } from "@/features/pm/general-data/projectColumns";
 import {
   CHECKLIST_COL, NOTE_COL, TRACKING_COL,
@@ -443,9 +445,46 @@ export async function listChecklistApprovalSettings(templateIds: readonly string
   }));
 }
 
+/* ═════════════════════════════════════════════════ who has answered an approval ════ */
+
+/** `msdyn_flow_approvalresponse`, the Power Automate Approvals table the canvas names `'Approval Responses'`. */
+const RESPONSE_COL = {
+  id: "msdyn_flow_approvalresponseid",
+  /** `'Approval Id Index'` — the approval's id as text, the tracking's `FlowApprovalId`. */
+  approvalId: "msdyn_flow_approvalresponseidx_approvalid",
+  /** `'Owning User'` — the person who answered (read form of the owner lookup). */
+  owner: "_ownerid_value",
+} as const;
+
+/**
+ * Bug 15632 — `Filter('Approval Responses', 'Approval Id Index' = FlowApprovalId)` with `AzureObjId: Text('Owning User'.'Primary Email')`
+ * (`cmp_Project_States`, `circ_State_Card_Gate_Approval_ToolTip_1.Tooltip`): the primary mail of everyone who has answered the
+ * approval, so the pending hint can leave them out. Two server-filtered reads (the SDK has no `$expand`): the responses of one
+ * approval id, then the users that own them. A blank id has no responses and reads nothing.
+ */
+export async function listApprovalResponderMails(approvalId: string | null | undefined): Promise<string[]> {
+  const id = (approvalId ?? "").trim();
+  if (!id) return [];
+  const responses = await fetchAll(
+    "list who has answered the approval",
+    (o) => Msdyn_flow_approvalresponsesService.getAll(o),
+    { select: [RESPONSE_COL.id, RESPONSE_COL.owner], filter: eq(RESPONSE_COL.approvalId, id) },
+  );
+  const ownerIds = [...new Set(responses
+    .map((r) => str((r as unknown as Raw)[RESPONSE_COL.owner]))
+    .filter((x): x is string => Boolean(x)))];
+  if (ownerIds.length === 0) return [];
+  const pages = await mapLimit(chunk(ownerIds), (part) => fetchAll(
+    "read the mails of the people who answered the approval",
+    (o) => SystemusersService.getAll(o),
+    { select: ["systemuserid", "internalemailaddress"], filter: idIn("systemuserid", part) },
+  ));
+  return pages.flat().map((u) => str((u as unknown as Raw).internalemailaddress)).filter((m): m is string => Boolean(m));
+}
+
 /* ═══════════════════════════════════════════════════════════════ the history ════ */
 
-const NOTE_SELECT = [NOTE_COL.name, NOTE_COL.comment, NOTE_COL.note, NOTE_COL.noteType, NOTE_COL.createdOn, "_modifiedby_value"];
+const NOTE_SELECT =[NOTE_COL.name, NOTE_COL.comment, NOTE_COL.note, NOTE_COL.noteType, NOTE_COL.createdOn, "_modifiedby_value"];
 
 /**
  * `gal_CheckList_RightPanel_ChangeCluster_Form_Inputs_History.Items` (Y:4447-4468): the tracking's

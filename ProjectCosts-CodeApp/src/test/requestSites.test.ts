@@ -29,6 +29,7 @@ const SDK_CALL = /\b(?:retrieveMultipleRecordsAsync|retrieveRecordAsync|createRe
 
 /** The allow-list: `file: count` of direct request sites in the tree at commit 30afece (generated from it, sorted). */
 // dvopt integration (25 Nov 2026): raised by 11 REVIEWED sites in 8 files (existence-guard reads, the one-read O&M guard, the by-name environment-variable read, the stable-id create, a retry-wrapped guarded update); costUpdateGuard.ts is new. Each is a deliberate read or write, not a stray direct call.
+// Bug 15632 (17 Dec 2026): raised by 2 REVIEWED sites in data/checklist.ts, the two server-filtered reads behind the Check List clock hint (msdyn_flow_approvalresponse by approval id, then systemusers by owner id). Both go through fetchAll, like every other read in that file.
 const BASELINE_TEXT = `
 data/addCostSheet.ts: 7
 data/adminCapexAccounts.ts: 10
@@ -41,7 +42,7 @@ data/adminRowWrites.ts: 3
 data/bulkSend.ts: 5
 data/capexChart.ts: 1
 data/capexWrites.ts: 6
-data/checklist.ts: 12
+data/checklist.ts: 14
 data/client.ts: 6
 data/comments.ts: 3
 data/contracts.ts: 11

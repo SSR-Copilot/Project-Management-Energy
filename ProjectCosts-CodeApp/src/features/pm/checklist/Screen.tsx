@@ -51,7 +51,7 @@ import {
   commentBlockVisible, commentError, commentPatch, commentReadOnly, completeTaskPatch, completionDatePatch,
   defaultSelectedCluster, earlyClusterEntry, fmtCanvasDate, gateFor, gatePersonaTooltip, gateRelevanceLabel, historyDescriptor,
   holdingColumnToggleLabel, inProgressTogglePatch, nextClusterCaption, nextClusterEnabled, nextClusterIcon,
-  nextClusterTooltip, nextState, pageLock, parseNoteHtml, previousState, projectIsTerminal,
+  nextClusterTooltip, nextState, pageLock, parseNoteHtml, pendingApprovalTooltip, previousState, projectIsTerminal,
   requestApprovalCaption, resetToPreviousCaption, returnConfirmation, rightPanelTitle, rowActionEnabled,
   rowActionKind, approvalIndexes, rowApprovalIn, rowCompleteHighlighted, rowHasNote, showActualTaskState, showApprovalDueDate,
   showCancelApproval, showCancelApprovalIcon, showRequestApproval, showReturnToPrevious, showSave,
@@ -63,7 +63,7 @@ import {
 } from "./rules";
 import { ClusterActions, ProjectStates, type ProjectStateStep, type TerminalAction } from "./ProjectStates";
 import {
-  useChecklistApprovalSettings, useChecklistOrchestration, useChecklistProject, useChecklistWrites,
+  useApprovalResponders, useChecklistApprovalSettings, useChecklistOrchestration, useChecklistProject, useChecklistWrites,
   useClusterChecklist, useClusterSequence, useHistory, type ApprovalRequest,
 } from "./hooks";
 
@@ -815,6 +815,12 @@ function CheckListScreenBody() {
   /* ── the stepper cards (`cmp_CheckList_Project_States`) — every visible state; skipped clusters muted. */
   const currentId = current?.id;
   const draftTrackingOfDisplay = trackingFor(trackings, display.find((s) => s.name === "Draft")?.id ?? null);
+  // Bug 15632: the approvals a clock alarm waits on; who has answered them is read once, only while such a clock shows.
+  const waitingApprovalIds = useMemo(() => (loading ? [] : [...new Set(display.flatMap((step) => {
+    const t = trackingFor(trackings, step.id);
+    return t?.flowApprovalId && stepClockVisible(t) ? [t.flowApprovalId] : [];
+  }))].sort()), [loading, display, trackings]);
+  const responders = useApprovalResponders(projectId, waitingApprovalIds);
   const steps: ProjectStateStep[] = useMemo(() => (loading ? [] : display.map((step, index) => {
     const stepTracking = trackingFor(trackings, step.id);
     const stepGate = gateFor(gates, step);
@@ -835,8 +841,15 @@ function CheckListScreenBody() {
         }
         : null,
       clock: stepClockVisible(stepTracking),
+      // Bug 15632: `circ_State_Card_Gate_Approval_ToolTip_1.Tooltip`, the hover text of the clock alarm.
+      clockTooltip: stepClockVisible(stepTracking)
+        ? pendingApprovalTooltip({
+          gate: stepGate, tracking: stepTracking,
+          responderMails: stepTracking?.flowApprovalId ? responders[stepTracking.flowApprovalId] ?? null : null,
+        })
+        : null,
     };
-  })), [loading, display, trackings, gates, currentId, draftTrackingOfDisplay]);
+  })), [loading, display, trackings, gates, currentId, draftTrackingOfDisplay, responders]);
 
   /* ── panels */
   const openPanel = (form: { kind: "cluster" } | { kind: "checklist"; row: ChecklistRow }) => {
