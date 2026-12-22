@@ -67,13 +67,13 @@ describe("DEL-5: plannedDeleteRows", () => {
     expect(R.plannedDeleteRows(plan)).toEqual([row(TURBINE, "w1")]);
   });
 
-  it("UT-GEN-986 of a real plan builder: a type delete lists the cleanup rows, the O&M costs and the type, not the roll-up", () => {
+  it("UT-GEN-986 of a real plan builder: a type delete lists the allocations, the O&M costs and the type (no land-lease cost, D193), not the roll-up", () => {
     const type = { id: "t1" } as R.GeneratorTypeRow;
     const plan = R.planDeleteGeneratorType({
       project: P, type, allTypes: [type], allocations: [{ id: "a1", costId: "c1" }, { id: "a2", costId: "c2" }],
       allocationCountByCost: { c1: 5, c2: 1 }, opexCostIds: ["o1"],
     });
-    expect(R.plannedDeleteRows(plan)).toEqual([row(ALLOC, "a1"), row(OPEX, "o1"), row(COST, "c2"), row(TYPE, "t1")]);
+    expect(R.plannedDeleteRows(plan)).toEqual([row(ALLOC, "a1"), row(ALLOC, "a2"), row(OPEX, "o1"), row(TYPE, "t1")]);
   });
 });
 

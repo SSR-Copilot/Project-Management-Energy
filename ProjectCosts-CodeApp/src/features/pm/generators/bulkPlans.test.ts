@@ -66,23 +66,23 @@ describe("phase 1B: tiered deletes (plan §9.4)", () => {
     expect(onlyCosts.map((x) => x.kind)).toEqual(["group", "single", "single", "single"]);
   });
 
-  it("UT-GEN-203 type delete: allocations + O&M costs are one leaf group (16), land-lease costs one cascade group (4) after it, then the type and the roll-up", () => {
+  it("UT-GEN-203 type delete (D193): allocations + O&M costs are one leaf group (16), NO land-lease cost group, then the type and the roll-up", () => {
     const type = genType();
     const allocations = [...n(6, (i) => ({ id: `a${i}`, costId: `c${i}` })), ...n(3, (i) => ({ id: `b${i}`, costId: `d${i}` }))];
+    // d1..d3 belong wholly to the type: before D193 they were deleted as three land-lease costs, now only their allocations go.
     const allocationCountByCost = { c1: 9, c2: 9, c3: 9, c4: 9, c5: 9, c6: 9, d1: 1, d2: 1, d3: 1 };
     const plan = R.planDeleteGeneratorType({
       project: P, type, allTypes: [type, genType({ id: "t2", generatorsCapacity: 3, generatorsCost: 4 })],
       allocations, allocationCountByCost, opexCostIds: ["o1", "o2", "o3", "o4"],
     });
     const s = steps(plan.writes);
-    expect(s.map((x) => x.kind)).toEqual(["group", "group", "single", "single"]);
-    expect(s[0]!.ops).toEqual([...reps(`delete:${ALLOC}`, 6), ...reps(`delete:${OPEX}`, 4)]);
+    expect(s.map((x) => x.kind)).toEqual(["group", "single", "single"]);
+    expect(s[0]!.ops).toEqual([...reps(`delete:${ALLOC}`, 9), ...reps(`delete:${OPEX}`, 4)]);
     expect(s[0]!.limit).toBe(LEAF_DELETE_CONCURRENCY);
-    expect(s[1]!.ops).toEqual(reps(`delete:${COST}`, 3));
-    expect(s[1]!.limit).toBe(CASCADE_DELETE_CONCURRENCY);
-    expect(s[2]!).toMatchObject({ ops: [`delete:${TYPE}`] });
-    expect(s[3]!).toMatchObject({ ops: [`update:${PROJECTS}`] });
-    // Children before parents: every leaf and cascade delete comes before the type delete.
+    expect(plan.writes.some((w) => w.entitySet === COST)).toBe(false);
+    expect(s[1]!).toMatchObject({ ops: [`delete:${TYPE}`] });
+    expect(s[2]!).toMatchObject({ ops: [`update:${PROJECTS}`] });
+    // Children before parents: every leaf delete comes before the type delete.
     expect(plan.writes.findIndex((w) => w.entitySet === TYPE)).toBe(13);
   });
 

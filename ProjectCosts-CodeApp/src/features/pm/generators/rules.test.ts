@@ -1651,12 +1651,13 @@ describe("D27 — write plans", () => {
     expect(plan.writes[3]!.data).toMatchObject({ vsb_numberofgenerators: 0, vsb_costperwtg: 0, vsb_generatorscost: 0, vsb_generatorscapacity: 0 });
   });
 
-  it("UT-GEN-122 the WTG type delete: land lease of all its turbines (G-05b), O&M costs, the type; refused with an open flow (W4)", () => {
-    expect(R.planTypeLandLeaseCleanup({
+  it("UT-GEN-122 the WTG type delete: land-lease allocations of all its turbines (never a cost, D193), O&M costs, the type; refused with an open flow (W4)", () => {
+    // D193 / bug 15646: every allocation of the type goes, no land-lease cost does, whatever the other types hold.
+    expect(R.planWtgTypeLandLeaseCleanup({
       allocations: [{ id: "a1", costId: "c1" }, { id: "a2", costId: "c1" }, { id: "a3", costId: "c2" }],
-      allocationCountByCost: { c1: 2, c2: 3 },
     })).toEqual([
-      { kind: "removeLandLeaseCost", costId: "c1" },
+      { kind: "removeAllocation", allocationId: "a1" },
+      { kind: "removeAllocation", allocationId: "a2" },
       { kind: "removeAllocation", allocationId: "a3" },
     ]);
     const type = genType({ id: "t1" });
@@ -1674,6 +1675,50 @@ describe("D27 — write plans", () => {
     });
     expect(open.refusedReason).toBeUndefined();
     expect(open.writes[0]).toMatchObject({ op: "delete", entitySet: "vsb_generatortypeinprojects", id: "t9" });
+  });
+
+  it("UT-GEN-122A bug 15646: a WTG type delete removes the allocations of its turbines and NO land-lease cost, even when every allocation of the cost belongs to the type", () => {
+    // The QA case: three costs whose links are all on the deleted type's turbines (one of them "Allocate to all WTGs = Yes").
+    const type = genType({ id: "t1" });
+    const allocations = [
+      { id: "a1", costId: "baulast" }, { id: "a2", costId: "baulast" },
+      { id: "a3", costId: "leaseholders" }, { id: "a4", costId: "leaseholders" },
+      { id: "a5", costId: "einmalzahlung" }, { id: "a6", costId: "einmalzahlung" }, { id: "a7", costId: "einmalzahlung" },
+      { id: "a8", costId: "shared" },
+    ];
+    const plan = R.planDeleteGeneratorType({
+      project: P, type, allTypes: [type], allocations,
+      // the counts say every cost but "shared" belongs wholly to the type: the old rule deleted those three costs
+      allocationCountByCost: { baulast: 2, leaseholders: 2, einmalzahlung: 3, shared: 5 }, opexCostIds: [],
+    });
+    const deleted = plan.writes.filter((w) => w.op === "delete");
+    expect(deleted.filter((w) => w.entitySet === "vsb_landleaseprojectcosts")).toEqual([]);
+    expect(deleted.filter((w) => w.entitySet === "vsb_landleaseallocationwtgs").map((w) => w.id)).toEqual(allocations.map((a) => a.id));
+    // the order is unchanged: allocations (and O&M) first, then the type, then the roll-up
+    expect(plan.writes.map((w) => w.entitySet).slice(-2)).toEqual(["vsb_generatortypeinprojects", "vsb_projects"]);
+  });
+
+  it("UT-GEN-122B the WTG type delete does not need the per-cost allocation counts (they are not read)", () => {
+    const type = genType({ id: "t1" });
+    const withCounts = R.planDeleteGeneratorType({
+      project: P, type, allTypes: [type], allocations: [{ id: "a1", costId: "c1" }], allocationCountByCost: { c1: 1 }, opexCostIds: [],
+    });
+    const without = R.planDeleteGeneratorType({
+      project: P, type, allTypes: [type], allocations: [{ id: "a1", costId: "c1" }], opexCostIds: [],
+    });
+    // the concurrency group number is a global counter, so it differs between two builds; everything else must be equal
+    const bare = (ws: typeof without.writes) => ws.map(({ concurrencyGroup: _g, ...rest }) => rest);
+    expect(bare(without.writes)).toEqual(bare(withCounts.writes));
+  });
+
+  it("UT-GEN-122C the PV type delete keeps its own land-lease rule (a cost goes when all its allocations belong to the type); a separate step from the WTG delete", () => {
+    expect(R.planTypeLandLeaseCleanup({
+      allocations: [{ id: "a1", costId: "c1" }, { id: "a2", costId: "c1" }, { id: "a3", costId: "c2" }],
+      allocationCountByCost: { c1: 2, c2: 3 },
+    })).toEqual([
+      { kind: "removeLandLeaseCost", costId: "c1" },
+      { kind: "removeAllocation", allocationId: "a3" },
+    ]);
   });
 
   it("UT-GEN-123 activate / deactivate: the type, its turbines, the roll-up (W5)", () => {

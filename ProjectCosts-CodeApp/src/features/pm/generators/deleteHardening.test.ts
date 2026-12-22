@@ -104,11 +104,11 @@ describe("DEL-1: GENERATORS_DELETE.tieredDeletes", () => {
     expect(off.slice(2).map((x) => x.kind)).toEqual(["single", "single", "single"]);
   });
 
-  it("UT-GEN-955 OFF, type delete: the allocation + O&M group and the land-lease cost group lose their limits only", () => {
+  it("UT-GEN-955 OFF, type delete: the allocation + O&M group loses its limit only (no land-lease cost group since D193)", () => {
     const on = steps(typePlan().writes);
     const off = steps(typePlan({ delete: { tieredDeletes: false } }).writes);
-    expect(on.slice(0, 2).map((x) => x.limit)).toEqual([LEAF_DELETE_CONCURRENCY, CASCADE_DELETE_CONCURRENCY]);
-    expect(off.slice(0, 2).map((x) => x.limit)).toEqual([undefined, undefined]);
+    expect(on.slice(0, 1).map((x) => x.limit)).toEqual([LEAF_DELETE_CONCURRENCY]);
+    expect(off.slice(0, 1).map((x) => x.limit)).toEqual([undefined]);
     expect(off.map((x) => [x.kind, x.ops])).toEqual(on.map((x) => [x.kind, x.ops]));
   });
 
@@ -156,10 +156,11 @@ describe("DEL-2: hardened deletes with confirm on types, land-lease costs and un
     expect(d.find((w) => w.entitySet === TURBINE)!.confirm).toBeUndefined();
   });
 
-  it("UT-GEN-960 type delete: hardened; the type and the land-lease costs confirm, the allocations and O&M costs do not", () => {
+  it("UT-GEN-960 type delete: hardened; only the type confirms, the allocations and O&M costs do not, and no land-lease cost is deleted (D193)", () => {
     const w = typePlan().writes;
     expect(deletes(w).every((x) => x.hardened === true)).toBe(true);
-    expect(confirmed(w).sort()).toEqual([COST, TYPE].sort());
+    expect(confirmed(w)).toEqual([TYPE]);
+    expect(deletes(w).some((x) => x.entitySet === COST)).toBe(false);
     expect(deletes(w).filter((x) => x.entitySet === OPEX).every((x) => x.confirm === undefined)).toBe(true);
   });
 
@@ -241,7 +242,7 @@ describe("DEL-4: parentOrder gives each allocation delete serialKey = its land-l
 
   it("UT-GEN-969 type delete, flag ON: allocations carry their cost ids (two on one cost share a key); O&M costs carry none", () => {
     const w = typePlan({ delete: { parentOrder: true } }).writes;
-    expect(keys(w)).toEqual(["c1", "c1", "c2"]);
+    expect(keys(w)).toEqual(["c1", "c1", "c2", "c3"]);
     expect(deletes(w).filter((x) => x.entitySet === OPEX).every((x) => x.serialKey === undefined)).toBe(true);
     expect(steps(w).map((x) => x.ops)).toEqual(steps(typePlan().writes).map((x) => x.ops));
   });

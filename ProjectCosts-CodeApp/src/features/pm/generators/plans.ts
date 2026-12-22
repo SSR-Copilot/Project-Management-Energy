@@ -627,12 +627,31 @@ export function planDeleteTurbine(args: {
 }
 
 /**
- * Which land-lease rows a WTG type delete removes. G-05b (1.21.753) / SOURCE DEFECT (D27): the
+ * Which land-lease rows a WTG type delete removes (D193, bug 15646). The current canvas
+ * (`cmp_…ConfirmationDeleteGeneratorType.OnConfirm`) finds the allocations of EVERY turbine of the type
+ * (`Filter('Land Lease Allocation WTGS', 'Generator In Project'.GeneratorInProject in varTypeUnitIds)`) and
+ * `Remove`s only those allocation rows: it never removes a land-lease COST. So this returns one
+ * `removeAllocation` step per allocation and no cost step; a cost whose links all belonged to the type
+ * stays, with no links, and is kept for the user to reassign.
+ *
+ * It replaces the D27 rule (`planTypeLandLeaseCleanup`: the turbine-delete rule applied to a whole type),
+ * which removed a cost whose every allocation belonged to the type, "Allocate to all WTGs = Yes" ones included.
+ * That is a code-app behaviour the canvas never had (bug 15646, PROD: three land-lease costs lost on one type delete).
+ */
+export function planWtgTypeLandLeaseCleanup(args: {
+  allocations: { id: string; costId: string }[];
+}): TurbineDeletionStep[] {
+  return args.allocations.map((a): TurbineDeletionStep => ({ kind: "removeAllocation", allocationId: a.id }));
+}
+
+/**
+ * The land-lease clean-up of a PV type delete (G1; used by `planDeletePvType`). G-05b (1.21.753) / SOURCE DEFECT (D27): the
  * 1.21.709 canvas filters the allocations by `locSelectedGeneratorInProject` — one turbine, usually
  * BLANK — so a type delete removed none of its own land-lease costs (and with a blank turbine it
  * matched allocations that have no turbine). Here every allocation of the type's turbines follows
  * the turbine-delete rule: the land-lease cost goes when all of its allocations belong to this
- * type, otherwise only this type's allocations go.
+ * type, otherwise only this type's allocations go. NOT used by the WTG type delete any more (D193): see
+ * `planWtgTypeLandLeaseCleanup`. The PV delete is a separate step and is unchanged here.
  */
 export function planTypeLandLeaseCleanup(args: {
   allocations: { id: string; costId: string }[];
@@ -657,7 +676,7 @@ export function planTypeLandLeaseCleanup(args: {
 
 /**
  * The WTG type delete (`cmp_…ConfirmationDeleteGeneratorType.OnConfirm`, Y:15626): the land-lease
- * clean-up (`planTypeLandLeaseCleanup`), the `'Opex Project Costs'` of the type's `DeviceTypesInProjects` rows (the canvas
+ * allocations of its turbines, never the costs (`planWtgTypeLandLeaseCleanup`, D193), the `'Opex Project Costs'` of the type's `DeviceTypesInProjects` rows (the canvas
  * reads the first; DEL-3: the loader passes every bridge row's costs and their chain members), `Remove(GeneratorTypeInProjects)`,
  * the roll-up over the rest. A type
  * with an open permission flow (`needsPermissionCancellation`) gets `Requestpermissioncancellation`
@@ -669,13 +688,14 @@ export function planDeleteGeneratorType(args: {
   type: GeneratorTypeRow;
   allTypes: GeneratorTypeRow[];
   allocations: { id: string; costId: string }[];
-  allocationCountByCost: Record<string, number>;
+  /** Not read any more (D193: no land-lease cost is deleted, so the per-cost allocation counts are not needed). Kept so callers need not change. */
+  allocationCountByCost?: Record<string, number>;
   opexCostIds: string[];
 }, opts?: PlanBulkOptions): WritePlan {
   // Save performance (6 Nov 2026): the land-lease clean-up and the O&M cost deletes are independent rows; the type
   // delete and the roll-up follow one by one, in the canvas order. Tiers (plan §9.4, phase 1B): the allocation and O&M
-  // deletes are one leaf group (16), then the land-lease cost deletes one cascade group (4). They were one mixed group.
-  const cleanup = landLeaseCleanupWrites(planTypeLandLeaseCleanup(args),
+  // deletes are one leaf group (16). D193: no land-lease cost delete follows, so there is no cascade group.
+  const cleanup = landLeaseCleanupWrites(planWtgTypeLandLeaseCleanup(args),
     { allocation: "a land-lease allocation of the type", cost: "a land-lease cost of the type" }, costByAllocation(args.allocations), opts);
   const writes: PlannedWrite[] = [
     ...leafDeletes([
