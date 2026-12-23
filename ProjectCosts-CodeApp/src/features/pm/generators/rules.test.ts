@@ -49,7 +49,8 @@ import {
   ADD_GENERATOR_LABEL, TURBINE_TABLE_LABELS, GENERATOR_TYPE_SAVED_BANNER,
   PV_PANEL_TITLES, PV_FIELD_LABELS, PV_SUPPLIER_PLACEHOLDER, PV_TYPE_COL,
   validatePvTypeForm, canSavePvType, pvSupplierOptions, buildPvTypeFields,
-  GENERATOR_COMMAND_KEYS, capacityGuardReason, opexDependencyMessage, REPLACE_LABELS, REPLACE_MSG,
+  GENERATOR_COMMAND_KEYS, capacityGuardReason, capacityGuardReasonCanvasParity, wtgRowCountsInTotal,
+  CAPACITY_GUARD_SKIPS_INACTIVE_WTG, opexDependencyMessage, REPLACE_LABELS, REPLACE_MSG,
   replaceGeneratorTitle, replacePvTitle, replaceProgressText, replacePvProgressText,
   replaceSuccessText, replaceErrorText, replaceWtgSaveable, planReplaceLandLease,
   replacePvSaveable, PV_BRIDGE_MISSING, REPLACE_PHASES,
@@ -1135,6 +1136,47 @@ describe("canvas 1.21.753 — the O&M dependency guard", () => {
     // inverter is not capacity-guarded either (SOURCE DEFECT ambiguity 6, unchanged).
     expect(capacityGuardReason({ family: "inverter", project: project({ totalCapacity: 1 }), capacity: 1, ...dep }))
       .toBeNull();
+  });
+
+  // Bug 15647 (D194): an inactive WTG type is not in the Total Capacity, so its capacity cannot "zero" the Total.
+  const noDep = { hasActiveDeviceType: false, hasActiveOpexCost: false };
+
+  it("UT-GEN-062A an inactive WTG type is not blocked by the last-capacity test (A active 35 + B inactive 35, Total 35)", () => {
+    const p = project({ totalCapacity: 35 });
+    expect(capacityGuardReason({ family: "wtg", project: p, capacity: 35, rowActive: false, ...noDep })).toBeNull();
+    // The inactive type's capacity is still not subtracted when it differs from the Total.
+    expect(capacityGuardReason({ family: "wtg", project: p, capacity: 40, rowActive: false, ...noDep })).toBeNull();
+  });
+
+  it("UT-GEN-062B the ACTIVE type that is the whole Total is still blocked (delete A, and deactivate A)", () => {
+    const p = project({ totalCapacity: 35 });
+    expect(capacityGuardReason({ family: "wtg", project: p, capacity: 35, rowActive: true, ...noDep })).toBe("Capacity");
+    expect(capacityGuardReason({ family: "wtg", project: project({ totalCapacity: 70 }), capacity: 35, rowActive: true, ...noDep }))
+      .toBeNull();
+  });
+
+  it("UT-GEN-062C the canvas twin still blocks the inactive type (the switch's rollback)", () => {
+    const p = project({ totalCapacity: 35 });
+    expect(capacityGuardReasonCanvasParity({ family: "wtg", project: p, capacity: 35, rowActive: false, ...noDep })).toBe("Capacity");
+    expect(capacityGuardReason({ family: "wtg", project: p, capacity: 35, rowActive: false, ...noDep, skipInactiveWtg: false })).toBe("Capacity");
+  });
+
+  it("UT-GEN-062D only the WTG roll-up skips inactive rows: PV, storage, hydrogen and substation roll-ups add every row", () => {
+    const p = project({ totalCapacity: 10 });
+    for (const family of ["pv", "storage", "hydrogen", "substation"] as const) {
+      expect(capacityGuardReason({ family, project: p, capacity: 10, rowActive: false, ...noDep })).toBe("Capacity");
+    }
+    expect(wtgRowCountsInTotal("wtg", false, true)).toBe(false);
+    expect(wtgRowCountsInTotal("wtg", true, true)).toBe(true);
+    expect(wtgRowCountsInTotal("wtg", false, false)).toBe(true);
+    expect(wtgRowCountsInTotal("pv", false, true)).toBe(true);
+    expect(CAPACITY_GUARD_SKIPS_INACTIVE_WTG).toBe(true);
+  });
+
+  it("UT-GEN-062E the Total itself leaves out an inactive WTG type (rule 14), which is why the guard must too", () => {
+    const active = { requestPermissionState: null, status: 0, generatorsCapacity: 35, generatorsCost: 1 };
+    const inactive = { requestPermissionState: null, status: 1, generatorsCapacity: 35, generatorsCost: 1 };
+    expect(plantWtgTotals([active, inactive]).capacityMW).toBe(35);
   });
 
   it("UT-GEN-063 the two O&M messages are the canvas text, quotes included", () => {

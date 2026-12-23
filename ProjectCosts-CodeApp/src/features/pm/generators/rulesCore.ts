@@ -1143,6 +1143,20 @@ export function blocksLastCapacity(
   return (project.totalCapacity ?? 0) - (entityCapacity ?? 0) === 0;
 }
 
+/**
+ * DIVERGENCE (bug 15647, D194): a DEACTIVATED WTG type does not contribute to the project's Total Capacity
+ * (`plantWtgTotals` / `eligibleTypes`, rule 14: only Active types count), so removing it can never take the
+ * Total to zero. The canvas subtracts its capacity from the Total anyway (`Total - capacity = 0`), so with an
+ * active type A (35 MW) and an inactive type B (35 MW) it refused to delete B. Set to `false` to restore the
+ * canvas formula (`capacityGuardReasonCanvasParity` is the twin). Only the WTG roll-up has this status rule;
+ * PV, storage, hydrogen and substation roll-ups add every row, so those families keep the canvas test.
+ */
+export const CAPACITY_GUARD_SKIPS_INACTIVE_WTG = true;
+
+/** False when the row is a WTG type or turbine that is not in the Total (inactive) and the switch is on. */
+export const wtgRowCountsInTotal = (family: PlantFamily, rowActive: boolean, skipInactiveWtg: boolean): boolean =>
+  !(skipInactiveWtg && family === "wtg" && !rowActive);
+
 /* ════════════════════════════════ canvas 1.21.753 — the O&M dependency guard ════ */
 
 /**
@@ -1176,14 +1190,24 @@ export function capacityGuardReason(args: {
   hasActiveDeviceType: boolean;
   /** An ACTIVE `Opex Project Costs` row of this project points at that shadow. */
   hasActiveOpexCost: boolean;
+  /** Default `CAPACITY_GUARD_SKIPS_INACTIVE_WTG`; `capacityGuardReasonCanvasParity` passes `false`. */
+  skipInactiveWtg?: boolean;
 }): CapacityGuardReason | null {
-  const capZero = isLastCapacityGuarded(args.family) && blocksLastCapacity(args.project, args.capacity);
+  const capZero =
+    isLastCapacityGuarded(args.family) &&
+    wtgRowCountsInTotal(args.family, args.rowActive, args.skipInactiveWtg ?? CAPACITY_GUARD_SKIPS_INACTIVE_WTG) &&
+    blocksLastCapacity(args.project, args.capacity);
   if (capZero) return "Capacity";
   if (args.family !== "wtg" && args.family !== "pv") return null;
   const opexDep = args.rowActive && args.hasActiveDeviceType && args.hasActiveOpexCost;
   if (!opexDep) return null;
   return args.family === "wtg" ? "OpexDependency" : "OpexDependencyPV";
 }
+
+/** The canvas formula as written: an inactive WTG type's capacity is still subtracted from the Total (bug 15647). */
+export const capacityGuardReasonCanvasParity = (
+  args: Omit<Parameters<typeof capacityGuardReason>[0], "skipInactiveWtg">,
+): CapacityGuardReason | null => capacityGuardReason({ ...args, skipInactiveWtg: false });
 
 /**
  * `lbl_PopUp_Common_Generators_PreventTotalCapacity_Information.Text` (1.21.753), the two O&M
